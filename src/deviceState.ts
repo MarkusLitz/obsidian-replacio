@@ -13,6 +13,7 @@ export interface WebStorageLike {
 }
 
 export const DEVICE_ENABLED_APP_KEY = "replacio:device-enabled";
+export const DEFAULT_DEVICE_ENABLED = false;
 
 export function getFallbackStorageKey(app?: AppStorageLike): string {
 	let scope = "";
@@ -32,22 +33,22 @@ export function getFallbackStorageKey(app?: AppStorageLike): string {
 }
 
 export function parseStoredDeviceEnabled(raw: unknown): boolean {
-	if (raw === false) {
-		return false;
-	}
-	if (raw === true || raw === null || raw === undefined) {
+	if (raw === true) {
 		return true;
+	}
+	if (raw === false || raw === null || raw === undefined) {
+		return DEFAULT_DEVICE_ENABLED;
 	}
 	if (typeof raw === "string") {
 		const trimmed = raw.trim().toLowerCase();
-		if (trimmed === "false" || trimmed === "0") {
-			return false;
-		}
 		if (trimmed === "true" || trimmed === "1") {
 			return true;
 		}
+		if (trimmed === "false" || trimmed === "0") {
+			return false;
+		}
 	}
-	return true;
+	return DEFAULT_DEVICE_ENABLED;
 }
 
 function safeWindowLocalStorage(): WebStorageLike | null {
@@ -77,14 +78,14 @@ export function loadDeviceEnabled(
 	const storage =
 		fallbackStorage !== undefined ? fallbackStorage : safeWindowLocalStorage();
 	if (!storage) {
-		return true;
+		return DEFAULT_DEVICE_ENABLED;
 	}
 
 	try {
 		const raw = storage.getItem(getFallbackStorageKey(app));
 		return parseStoredDeviceEnabled(raw);
 	} catch {
-		return true;
+		return DEFAULT_DEVICE_ENABLED;
 	}
 }
 

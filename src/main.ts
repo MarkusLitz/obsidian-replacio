@@ -1,6 +1,7 @@
 import { Editor, Notice, Platform, Plugin } from "obsidian";
 import {
 	AppStorageLike,
+	DEFAULT_DEVICE_ENABLED,
 	loadDeviceEnabled,
 	saveDeviceEnabled,
 } from "./deviceState";
@@ -22,7 +23,7 @@ export default class ReplacioPlugin extends Plugin {
 		rules: [],
 	};
 	private ruleIndex: CompiledRuleIndex = compileRuleIndex([]);
-	private deviceEnabled = true;
+	private deviceEnabled = DEFAULT_DEVICE_ENABLED;
 	private statusBarEl: HTMLElement | null = null;
 
 	async onload(): Promise<void> {

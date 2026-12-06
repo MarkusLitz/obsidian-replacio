@@ -20,7 +20,7 @@
   - Preserves native `Ctrl+Z` / `Cmd+Z` undo stack
 - **Optional auto-capitalization:** Off by default, with option to disable on mobile devices.
 - **Markdown context protection & excluded folders:** Automatically skips YAML frontmatter, fenced code blocks, inline code, links/URLs, wikilinks, math blocks, and user-defined excluded folders.
-- **Device-local activation toggle:** Enable or disable Replacio per device (*Active on this device* / *Auf diesem Gerät aktiv*) via Settings, Statusbar, or Command Palette — stored locally per device/vault and never synced through `data.json`.
+- **Device-local activation toggle:** Enable or disable Replacio per device (*Active on this device* / *Auf diesem Gerät aktiv*, off by default) via Settings, Statusbar, or Command Palette — stored locally per device/vault and never synced through `data.json`.
 - **Import & Export (4 formats):** JSON (Replacio backup & flat maps), CSV (RFC-4180), macOS `.plist`, and AutoHotkey `.ahk` (single-line & multiline continuation sections) with merge/replace modes.
 
 ## Development

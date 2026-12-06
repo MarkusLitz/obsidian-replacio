@@ -492,7 +492,7 @@ test("deviceState stores device-local enabled state with vault scope isolation a
 		};
 	};
 
-	// 1. Mocked Obsidian app.loadLocalStorage / app.saveLocalStorage
+	// 1. Mocked Obsidian app.loadLocalStorage / app.saveLocalStorage (default is false)
 	const appStore = new Map();
 	const appA = {
 		appId: "vault-alpha",
@@ -501,34 +501,34 @@ test("deviceState stores device-local enabled state with vault scope isolation a
 			appStore.set(k, v);
 		},
 	};
-	assert.equal(mod.loadDeviceEnabled(appA), true);
-	mod.saveDeviceEnabled(false, appA);
 	assert.equal(mod.loadDeviceEnabled(appA), false);
 	mod.saveDeviceEnabled(true, appA);
 	assert.equal(mod.loadDeviceEnabled(appA), true);
+	mod.saveDeviceEnabled(false, appA);
+	assert.equal(mod.loadDeviceEnabled(appA), false);
 
 	// 2. Fallback localStorage with vault scope isolation
 	const mem = createMemoryStorage();
 	const fallbackApp1 = { appId: "app-one" };
 	const fallbackApp2 = { vault: { getName: () => "SecondVault" } };
-	assert.equal(mod.loadDeviceEnabled(fallbackApp1, mem), true);
-	assert.equal(mod.loadDeviceEnabled(fallbackApp2, mem), true);
-
-	mod.saveDeviceEnabled(false, fallbackApp1, mem);
 	assert.equal(mod.loadDeviceEnabled(fallbackApp1, mem), false);
-	assert.equal(mod.loadDeviceEnabled(fallbackApp2, mem), true);
+	assert.equal(mod.loadDeviceEnabled(fallbackApp2, mem), false);
+
+	mod.saveDeviceEnabled(true, fallbackApp1, mem);
+	assert.equal(mod.loadDeviceEnabled(fallbackApp1, mem), true);
+	assert.equal(mod.loadDeviceEnabled(fallbackApp2, mem), false);
 	assert.equal(
 		mem.getItem("replacio:app-one:device-enabled"),
-		"false"
+		"true"
 	);
 	assert.equal(
 		mod.getFallbackStorageKey(fallbackApp2),
 		"replacio:SecondVault:device-enabled"
 	);
 
-	// 3. Invalid values & throwing storage fall back safely to true
+	// 3. Invalid values & throwing storage fall back safely to false
 	mem.setItem("replacio:app-one:device-enabled", "corrupted-value");
-	assert.equal(mod.loadDeviceEnabled(fallbackApp1, mem), true);
+	assert.equal(mod.loadDeviceEnabled(fallbackApp1, mem), false);
 
 	const throwingApp = {
 		loadLocalStorage: () => {
@@ -546,6 +546,6 @@ test("deviceState stores device-local enabled state with vault scope isolation a
 			throw new Error("denied");
 		},
 	};
-	assert.doesNotThrow(() => mod.saveDeviceEnabled(false, throwingApp, throwingFallback));
-	assert.equal(mod.loadDeviceEnabled(throwingApp, throwingFallback), true);
+	assert.doesNotThrow(() => mod.saveDeviceEnabled(true, throwingApp, throwingFallback));
+	assert.equal(mod.loadDeviceEnabled(throwingApp, throwingFallback), false);
 });
