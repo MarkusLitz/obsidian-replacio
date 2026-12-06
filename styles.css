@@ -333,7 +333,10 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.replacio-settings .is-hidden,
-.replacio-modal .is-hidden {
-	display: none !important;
+.replacio-settings .replacio-state-pill.is-hidden,
+.replacio-settings .replacio-warning.is-hidden,
+.replacio-settings .replacio-error.is-hidden,
+.replacio-modal .replacio-warning.is-hidden,
+.replacio-modal .replacio-error.is-hidden {
+	display: none;
 }

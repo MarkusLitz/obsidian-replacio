@@ -46,6 +46,51 @@ export class ReplacioSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	getSettingDefinitions(): Array<{
+		id: string;
+		name: string;
+		description: string;
+	}> {
+		const s = getStrings(resolveUiLanguage(this.plugin.settings.language));
+		return [
+			{
+				id: "deviceEnabled",
+				name: s.settingDeviceEnabledName,
+				description: s.settingDeviceEnabledDesc,
+			},
+			{
+				id: "language",
+				name: s.settingLanguageName,
+				description: s.settingLanguageDesc,
+			},
+			{
+				id: "backspaceUndo",
+				name: s.settingBackspaceUndoName,
+				description: s.settingBackspaceUndoDesc,
+			},
+			{
+				id: "protectMarkdownContext",
+				name: s.settingProtectMarkdownName,
+				description: s.settingProtectMarkdownDesc,
+			},
+			{
+				id: "autoCapitalize",
+				name: s.settingAutoCapName,
+				description: s.settingAutoCapDesc,
+			},
+			{
+				id: "disableAutoCapitalizeOnMobile",
+				name: s.settingAutoCapMobileOffName,
+				description: s.settingAutoCapMobileOffDesc,
+			},
+			{
+				id: "excludedFolders",
+				name: s.settingExcludedFoldersName,
+				description: s.settingExcludedFoldersDesc,
+			},
+		];
+	}
+
 	hide(): void {
 		if (this.searchTimer !== null) {
 			window.clearTimeout(this.searchTimer);
@@ -180,14 +225,16 @@ export class ReplacioSettingTab extends PluginSettingTab {
 						if (this.excludedFoldersTimer !== null) {
 							window.clearTimeout(this.excludedFoldersTimer);
 						}
-						this.excludedFoldersTimer = window.setTimeout(async () => {
+						this.excludedFoldersTimer = window.setTimeout(() => {
 							this.excludedFoldersTimer = null;
 							const raw = this.pendingExcludedFoldersValue ?? "";
 							this.pendingExcludedFoldersValue = null;
 							this.plugin.settings.excludedFolders =
 								normalizeExcludedFolders(raw.split(/[,\n]/));
-							await this.plugin.saveSettings();
-							this.plugin.updateStatusBar();
+							void (async () => {
+								await this.plugin.saveSettings();
+								this.plugin.updateStatusBar();
+							})();
 						}, 300);
 					});
 			});
@@ -406,7 +453,7 @@ export class ReplacioSettingTab extends PluginSettingTab {
 		const pageEnd = Math.min(filtered.length, pageStart + pageSize);
 		const pageItems = filtered.slice(pageStart, pageEnd);
 
-		const offscreen = document.createElement("div");
+		const offscreen = createDiv();
 
 		if (filtered.length > pageSize) {
 			this.renderPaginationBar(
@@ -438,7 +485,7 @@ export class ReplacioSettingTab extends PluginSettingTab {
 			);
 		}
 
-		const frag = document.createDocumentFragment();
+		const frag = createFragment();
 		while (offscreen.firstChild) {
 			frag.appendChild(offscreen.firstChild);
 		}
@@ -524,12 +571,14 @@ export class ReplacioSettingTab extends PluginSettingTab {
 			cls: "replacio-rule-toggle",
 		});
 		toggleEl.checked = rule.enabled;
-		toggleEl.addEventListener("change", async () => {
+		toggleEl.addEventListener("change", () => {
 			rule.enabled = toggleEl.checked;
 			row.toggleClass("is-disabled", !rule.enabled);
-			await this.plugin.saveSettings();
-			this.plugin.updateStatusBar();
-			this.updateSummaryBadge(s);
+			void (async () => {
+				await this.plugin.saveSettings();
+				this.plugin.updateStatusBar();
+				this.updateSummaryBadge(s);
+			})();
 		});
 
 		const bodyEl = row.createDiv({ cls: "replacio-rule-body" });
@@ -588,16 +637,18 @@ export class ReplacioSettingTab extends PluginSettingTab {
 			attr: { "aria-label": s.ruleDeleteTooltip, title: s.ruleDeleteTooltip },
 		});
 		setIcon(deleteBtn, "trash-2");
-		deleteBtn.addEventListener("click", async () => {
+		deleteBtn.addEventListener("click", () => {
 			this.plugin.settings.rules = this.plugin.settings.rules.filter(
 				(r) => r.id !== rule.id
 			);
-			await this.plugin.saveSettings();
-			this.plugin.updateStatusBar();
-			this.populateGroupFilter(s);
-			this.updateSummaryBadge(s);
-			this.renderRulesList();
-			new Notice(s.noticeRuleDeleted(rule.trigger));
+			void (async () => {
+				await this.plugin.saveSettings();
+				this.plugin.updateStatusBar();
+				this.populateGroupFilter(s);
+				this.updateSummaryBadge(s);
+				this.renderRulesList();
+				new Notice(s.noticeRuleDeleted(rule.trigger));
+			})();
 		});
 	}
 
@@ -709,7 +760,7 @@ export class ReplacioSettingTab extends PluginSettingTab {
 			cls: "mod-cta",
 			text: s.saveButton,
 		});
-		saveBtn.addEventListener("click", async () => {
+		saveBtn.addEventListener("click", () => {
 			const trimmedTrigger = triggerInput.value.trim();
 			if (!trimmedTrigger) {
 				errorEl.setText(s.triggerRequiredError);
@@ -747,12 +798,14 @@ export class ReplacioSettingTab extends PluginSettingTab {
 			}
 
 			this.editingDraft = null;
-			await this.plugin.saveSettings();
-			this.plugin.updateStatusBar();
-			this.populateGroupFilter(s);
-			this.updateSummaryBadge(s);
-			this.renderRulesList();
-			new Notice(s.noticeRuleSaved(trimmedTrigger));
+			void (async () => {
+				await this.plugin.saveSettings();
+				this.plugin.updateStatusBar();
+				this.populateGroupFilter(s);
+				this.updateSummaryBadge(s);
+				this.renderRulesList();
+				new Notice(s.noticeRuleSaved(trimmedTrigger));
+			})();
 		});
 
 		window.setTimeout(() => triggerInput.focus(), 10);
@@ -771,10 +824,12 @@ export class ReplacioSettingTab extends PluginSettingTab {
 		const payload = exportRulesByFormat(format, rules);
 		const blob = new Blob([payload.content], { type: payload.mimeType });
 		const url = URL.createObjectURL(blob);
-		const anchor = document.createElement("a");
-		anchor.href = url;
-		anchor.download = `replacio-rules.${payload.extension}`;
-		document.body.appendChild(anchor);
+		const anchor = this.containerEl.createEl("a", {
+			attr: {
+				href: url,
+				download: `replacio-rules.${payload.extension}`,
+			},
+		});
 		anchor.click();
 		anchor.remove();
 		window.setTimeout(() => URL.revokeObjectURL(url), 1000);

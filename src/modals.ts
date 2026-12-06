@@ -398,15 +398,17 @@ export class ImportRulesModal extends Modal {
 			}
 		};
 
-		fileInput.addEventListener("change", async () => {
+		fileInput.addEventListener("change", () => {
 			const file = fileInput.files?.[0];
 			if (!file) {
 				return;
 			}
-			selectedFilename = file.name;
-			contentTextarea.value = await file.text();
-			formatSelect.value = "auto";
-			refreshPreview();
+			void (async () => {
+				selectedFilename = file.name;
+				contentTextarea.value = await file.text();
+				formatSelect.value = "auto";
+				refreshPreview();
+			})();
 		});
 
 		contentTextarea.addEventListener("input", () => {
@@ -416,24 +418,26 @@ export class ImportRulesModal extends Modal {
 			refreshPreview();
 		});
 
-		importBtn.addEventListener("click", async () => {
+		importBtn.addEventListener("click", () => {
 			if (parsedRules.length === 0) {
 				return;
 			}
-			const mode = modeSelect.value as ImportMode;
-			const merged = mergeImportedRules(
-				this.plugin.settings.rules,
-				parsedRules,
-				mode
-			);
-			this.plugin.settings.rules = merged.rules;
-			await this.plugin.saveSettings();
-			this.plugin.updateStatusBar();
-			new Notice(
-				s.noticeImportResult(merged.added, merged.updated, merged.skipped)
-			);
-			this.onImported?.();
-			this.close();
+			void (async () => {
+				const mode = modeSelect.value as ImportMode;
+				const merged = mergeImportedRules(
+					this.plugin.settings.rules,
+					parsedRules,
+					mode
+				);
+				this.plugin.settings.rules = merged.rules;
+				await this.plugin.saveSettings();
+				this.plugin.updateStatusBar();
+				new Notice(
+					s.noticeImportResult(merged.added, merged.updated, merged.skipped)
+				);
+				this.onImported?.();
+				this.close();
+			})();
 		});
 	}
 

@@ -326,6 +326,9 @@ test("import and export round-trips work across JSON, CSV, macOS .plist, and Aut
 	assert.equal(ahkBack[1].trigger, "sig");
 	assert.equal(ahkBack[1].caseSensitive, true);
 	assert.equal(ahkBack[1].replacement, "Line 1, \"quoted\";\nLine 2 & <tag>");
+
+	const ahkEscaped = mod.parseAhkImport("::bt::literal ``n and newline`nhere`tand literal ``t");
+	assert.equal(ahkEscaped[0].replacement, "literal `n and newline\nhere\tand literal `t");
 });
 
 test("mergeImportedRules handles merge-keep, merge-overwrite, and replace modes", () => {

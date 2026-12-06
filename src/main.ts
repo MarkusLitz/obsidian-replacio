@@ -1,6 +1,5 @@
 import { Editor, Notice, Platform, Plugin } from "obsidian";
 import {
-	AppStorageLike,
 	DEFAULT_DEVICE_ENABLED,
 	loadDeviceEnabled,
 	saveDeviceEnabled,
@@ -28,9 +27,7 @@ export default class ReplacioPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
-		this.deviceEnabled = loadDeviceEnabled(
-			this.app as unknown as AppStorageLike
-		);
+		this.deviceEnabled = loadDeviceEnabled(this.app);
 
 		this.registerEditorExtension(
 			createReplacioEditorExtension({
@@ -93,7 +90,7 @@ export default class ReplacioPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		const raw = await this.loadData();
+		const raw: unknown = await this.loadData();
 		this.settings = normalizeSettings(raw);
 		this.rebuildRuleIndex();
 	}
@@ -123,7 +120,7 @@ export default class ReplacioPlugin extends Plugin {
 
 	setDeviceEnabled(enabled: boolean): void {
 		this.deviceEnabled = enabled;
-		saveDeviceEnabled(enabled, this.app as unknown as AppStorageLike);
+		saveDeviceEnabled(enabled, this.app);
 		this.updateStatusBar();
 	}
 

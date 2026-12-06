@@ -448,13 +448,20 @@ function escapeAhkSingleLine(text: string): string {
 }
 
 function unescapeAhkText(text: string): string {
-	return text
-		.replace(/``/g, "\u0000BACKTICK\u0000")
-		.replace(/`n/gi, "\n")
-		.replace(/`r/gi, "")
-		.replace(/`t/gi, "\t")
-		.replace(/`([,;%])/g, "$1")
-		.replace(/\u0000BACKTICK\u0000/g, "`");
+	return text.replace(/`([`nrt,;%])/gi, (_match, ch: string) => {
+		switch (ch.toLowerCase()) {
+			case "`":
+				return "`";
+			case "n":
+				return "\n";
+			case "r":
+				return "";
+			case "t":
+				return "\t";
+			default:
+				return ch;
+		}
+	});
 }
 
 function hasAhkCaseSensitiveOption(opts: string): boolean {
