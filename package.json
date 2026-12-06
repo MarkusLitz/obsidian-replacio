@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-replacio",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "100% local text expansion and snippet engine for Obsidian with Smart-Case, dynamic placeholders, Backspace undo, Markdown context protection, and JSON/CSV/plist/AHK import & export.",
 	"main": "main.js",
 	"scripts": {
