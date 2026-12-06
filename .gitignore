@@ -1,0 +1,8 @@
+node_modules/
+data.json
+main.js.map
+*.tsbuildinfo
+*.log
+.env
+.env.*
+.DS_Store

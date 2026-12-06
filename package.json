@@ -1,0 +1,30 @@
+{
+	"name": "obsidian-replacio",
+	"version": "1.0.0",
+	"description": "100% local text expansion and snippet engine for Obsidian with Smart-Case, dynamic placeholders, Backspace undo, Markdown context protection, and JSON/CSV/plist/AHK import & export.",
+	"main": "main.js",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"test": "node --test test/replacio.test.mjs"
+	},
+	"keywords": [
+		"obsidian",
+		"obsidian-plugin",
+		"text-expander",
+		"snippets",
+		"hotstrings",
+		"autocorrect"
+	],
+	"author": "Markus Litz",
+	"license": "MIT",
+	"devDependencies": {
+		"@codemirror/state": "^6.4.1",
+		"@codemirror/view": "^6.26.3",
+		"@types/node": "^20.11.0",
+		"esbuild": "0.21.5",
+		"obsidian": "1.7.2",
+		"tslib": "2.6.2",
+		"typescript": "5.4.5"
+	}
+}

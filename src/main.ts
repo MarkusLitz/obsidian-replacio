@@ -1,0 +1,184 @@
+import { Editor, Notice, Platform, Plugin } from "obsidian";
+import {
+	ActiveFileContext,
+	createReplacioEditorExtension,
+} from "./editorExtension";
+import { getStrings, resolveUiLanguage } from "./i18n";
+import { isFolderExcluded } from "./markdownContext";
+import { ImportRulesModal, QuickAddRuleModal } from "./modals";
+import { ReplacioSettingTab } from "./settings";
+import { DEFAULT_SETTINGS, ReplacioSettings, normalizeSettings } from "./types";
+
+export default class ReplacioPlugin extends Plugin {
+	settings: ReplacioSettings = {
+		...DEFAULT_SETTINGS,
+		excludedFolders: [],
+		rules: [],
+	};
+	private statusBarEl: HTMLElement | null = null;
+
+	async onload(): Promise<void> {
+		await this.loadSettings();
+
+		this.registerEditorExtension(
+			createReplacioEditorExtension({
+				getSettings: () => this.settings,
+				getActiveFileContext: () => this.getActiveFileContext(),
+				isMobile: () => Platform.isMobile,
+			})
+		);
+
+		this.statusBarEl = this.addStatusBarItem();
+		this.statusBarEl.addClass("replacio-status-pill");
+		this.registerDomEvent(this.statusBarEl, "click", () => {
+			void this.toggleEnabled();
+		});
+		this.updateStatusBar();
+
+		this.registerEvent(
+			this.app.workspace.on("active-leaf-change", () => {
+				this.updateStatusBar();
+			})
+		);
+
+		this.registerCommands();
+
+		this.registerEvent(
+			this.app.workspace.on("editor-menu", (menu, editor) => {
+				const selection = editor.getSelection();
+				if (!selection || !selection.trim()) {
+					return;
+				}
+				const s = getStrings(resolveUiLanguage(this.settings.language));
+				menu.addItem((item) => {
+					item
+						.setTitle(s.menuCreateRule)
+						.setIcon("text-cursor-input")
+						.onClick(() => {
+							new QuickAddRuleModal(this.app, this, {
+								initialReplacement: selection,
+							}).open();
+						});
+				});
+			})
+		);
+
+		this.addSettingTab(new ReplacioSettingTab(this.app, this));
+	}
+
+	onunload(): void {
+		this.statusBarEl = null;
+	}
+
+	async loadSettings(): Promise<void> {
+		const raw = await this.loadData();
+		this.settings = normalizeSettings(raw);
+	}
+
+	async saveSettings(): Promise<void> {
+		await this.saveData(this.settings);
+	}
+
+	getActiveFileContext(): ActiveFileContext {
+		const file = this.app.workspace.getActiveFile();
+		if (!file) {
+			return { path: null, title: "", folder: "" };
+		}
+		const folder =
+			file.parent && file.parent.path !== "/" ? file.parent.path : "";
+		return {
+			path: file.path,
+			title: file.basename,
+			folder,
+		};
+	}
+
+	updateStatusBar(): void {
+		if (!this.statusBarEl) {
+			return;
+		}
+		const s = getStrings(resolveUiLanguage(this.settings.language));
+		const activeCount = this.settings.rules.filter((r) => r.enabled).length;
+		const fileCtx = this.getActiveFileContext();
+		const excluded = isFolderExcluded(
+			fileCtx.path,
+			this.settings.excludedFolders
+		);
+
+		this.statusBarEl.removeClass("is-paused");
+		this.statusBarEl.removeClass("is-muted");
+
+		if (!this.settings.enabled) {
+			this.statusBarEl.setText(`Replacio: ${s.statusOffLabel}`);
+			this.statusBarEl.addClass("is-paused");
+			this.statusBarEl.setAttribute("aria-label", s.statusPausedTooltip);
+			this.statusBarEl.setAttribute("title", s.statusPausedTooltip);
+			return;
+		}
+
+		if (excluded) {
+			this.statusBarEl.setText("Replacio · –");
+			this.statusBarEl.addClass("is-muted");
+			this.statusBarEl.setAttribute("aria-label", s.statusExcludedTooltip);
+			this.statusBarEl.setAttribute("title", s.statusExcludedTooltip);
+			return;
+		}
+
+		this.statusBarEl.setText(`Replacio · ${activeCount}`);
+		this.statusBarEl.setAttribute("aria-label", s.statusActiveTooltip);
+		this.statusBarEl.setAttribute("title", s.statusActiveTooltip);
+	}
+
+	private async toggleEnabled(): Promise<void> {
+		this.settings.enabled = !this.settings.enabled;
+		await this.saveSettings();
+		this.updateStatusBar();
+		const s = getStrings(resolveUiLanguage(this.settings.language));
+		new Notice(this.settings.enabled ? s.noticeResumed : s.noticePaused);
+	}
+
+	private registerCommands(): void {
+		const s = getStrings(resolveUiLanguage(this.settings.language));
+
+		this.addCommand({
+			id: "replacio-toggle-enabled",
+			name: s.cmdToggleEnabled,
+			callback: () => {
+				void this.toggleEnabled();
+			},
+		});
+
+		this.addCommand({
+			id: "replacio-quick-add",
+			name: s.cmdQuickAdd,
+			callback: () => {
+				new QuickAddRuleModal(this.app, this).open();
+			},
+		});
+
+		this.addCommand({
+			id: "replacio-add-selection",
+			name: s.cmdAddFromSelection,
+			editorCheckCallback: (checking: boolean, editor: Editor) => {
+				const selection = editor.getSelection();
+				if (!selection || !selection.trim()) {
+					return false;
+				}
+				if (!checking) {
+					new QuickAddRuleModal(this.app, this, {
+						initialReplacement: selection,
+					}).open();
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: "replacio-import-rules",
+			name: s.cmdImportRules,
+			callback: () => {
+				new ImportRulesModal(this.app, this).open();
+			},
+		});
+	}
+}
