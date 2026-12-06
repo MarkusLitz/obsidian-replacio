@@ -100,18 +100,6 @@ export class ReplacioSettingTab extends PluginSettingTab {
 			});
 
 		new Setting(containerEl)
-			.setName(s.settingEnabledName)
-			.setDesc(s.settingEnabledDesc)
-			.addToggle((toggle) => {
-				toggle.setValue(this.plugin.settings.enabled).onChange(async (val) => {
-					this.plugin.settings.enabled = val;
-					await this.plugin.saveSettings();
-					this.plugin.updateStatusBar();
-					this.updateStateBadge(s);
-				});
-			});
-
-		new Setting(containerEl)
 			.setName(s.settingLanguageName)
 			.setDesc(s.settingLanguageDesc)
 			.addDropdown((dd) => {
@@ -304,11 +292,6 @@ export class ReplacioSettingTab extends PluginSettingTab {
 		}
 		if (!this.plugin.isDeviceEnabled()) {
 			this.stateBadgeEl.setText(s.settingsStateDeviceOff);
-			this.stateBadgeEl.removeClass("is-hidden");
-			return;
-		}
-		if (!this.plugin.settings.enabled) {
-			this.stateBadgeEl.setText(s.settingsStateGlobalOff);
 			this.stateBadgeEl.removeClass("is-hidden");
 			return;
 		}

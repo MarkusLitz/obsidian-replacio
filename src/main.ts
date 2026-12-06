@@ -44,11 +44,7 @@ export default class ReplacioPlugin extends Plugin {
 		this.statusBarEl = this.addStatusBarItem();
 		this.statusBarEl.addClass("replacio-status-pill");
 		this.registerDomEvent(this.statusBarEl, "click", () => {
-			if (this.deviceEnabled && !this.settings.enabled) {
-				void this.toggleEnabled();
-			} else {
-				this.toggleDeviceEnabled();
-			}
+			this.toggleDeviceEnabled();
 		});
 		this.updateStatusBar();
 
@@ -154,17 +150,6 @@ export default class ReplacioPlugin extends Plugin {
 		this.statusBarEl.removeClass("is-muted");
 
 		if (!this.deviceEnabled) {
-			this.statusBarEl.setText(`Replacio: ${s.statusDeviceOffLabel}`);
-			this.statusBarEl.addClass("is-paused");
-			this.statusBarEl.setAttribute(
-				"aria-label",
-				s.statusDevicePausedTooltip
-			);
-			this.statusBarEl.setAttribute("title", s.statusDevicePausedTooltip);
-			return;
-		}
-
-		if (!this.settings.enabled) {
 			this.statusBarEl.setText(`Replacio: ${s.statusOffLabel}`);
 			this.statusBarEl.addClass("is-paused");
 			this.statusBarEl.setAttribute("aria-label", s.statusPausedTooltip);
@@ -185,30 +170,14 @@ export default class ReplacioPlugin extends Plugin {
 		this.statusBarEl.setAttribute("title", s.statusActiveTooltip);
 	}
 
-	private async toggleEnabled(): Promise<void> {
-		this.settings.enabled = !this.settings.enabled;
-		await this.saveSettings();
-		this.updateStatusBar();
-		const s = getStrings(resolveUiLanguage(this.settings.language));
-		new Notice(this.settings.enabled ? s.noticeResumed : s.noticePaused);
-	}
-
 	private registerCommands(): void {
 		const s = getStrings(resolveUiLanguage(this.settings.language));
-
-		this.addCommand({
-			id: "replacio-toggle-device-enabled",
-			name: s.cmdToggleDeviceEnabled,
-			callback: () => {
-				this.toggleDeviceEnabled();
-			},
-		});
 
 		this.addCommand({
 			id: "replacio-toggle-enabled",
 			name: s.cmdToggleEnabled,
 			callback: () => {
-				void this.toggleEnabled();
+				this.toggleDeviceEnabled();
 			},
 		});
 

@@ -6,7 +6,6 @@ import {
 	StateField,
 } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { isReplacioEffectivelyEnabled } from "./deviceState";
 import { getLocaleTag, resolveUiLanguage } from "./i18n";
 import { isFolderExcluded, isProtectedCmPosition } from "./markdownContext";
 import {
@@ -65,7 +64,7 @@ function canRunInView(
 	settings: ReplacioSettings,
 	fileCtx: ActiveFileContext
 ): boolean {
-	if (!isReplacioEffectivelyEnabled(settings.enabled, host.isDeviceEnabled())) {
+	if (!host.isDeviceEnabled()) {
 		return false;
 	}
 	if (isFolderExcluded(fileCtx.path, settings.excludedFolders)) {
@@ -89,10 +88,10 @@ function tryBackspaceUndo(
 	view: EditorView,
 	host: ReplacioExtensionHost
 ): boolean {
-	const settings = host.getSettings();
-	if (!isReplacioEffectivelyEnabled(settings.enabled, host.isDeviceEnabled())) {
+	if (!host.isDeviceEnabled()) {
 		return false;
 	}
+	const settings = host.getSettings();
 	if (!settings.backspaceUndo) {
 		return false;
 	}

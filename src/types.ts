@@ -12,7 +12,6 @@ export interface ReplacioRule {
 }
 
 export interface ReplacioSettings {
-	enabled: boolean;
 	language: UiLanguage;
 	backspaceUndo: boolean;
 	autoCapitalize: boolean;
@@ -23,7 +22,6 @@ export interface ReplacioSettings {
 }
 
 export const DEFAULT_SETTINGS: ReplacioSettings = {
-	enabled: true,
 	language: "auto",
 	backspaceUndo: true,
 	autoCapitalize: false,
@@ -120,7 +118,6 @@ export function normalizeSettings(raw: unknown): ReplacioSettings {
 	}
 
 	return {
-		enabled: obj.enabled !== false,
 		language,
 		backspaceUndo: obj.backspaceUndo !== false,
 		autoCapitalize: obj.autoCapitalize === true,

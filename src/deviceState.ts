@@ -117,10 +117,3 @@ export function saveDeviceEnabled(
 		// Ignore storage quota or security errors
 	}
 }
-
-export function isReplacioEffectivelyEnabled(
-	globalEnabled: boolean,
-	deviceEnabled: boolean
-): boolean {
-	return globalEnabled && deviceEnabled;
-}

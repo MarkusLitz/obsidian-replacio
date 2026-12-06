@@ -370,7 +370,7 @@ test("i18n and settings normalization work reliably", () => {
 		excludedFolders: ["/Templates/", "Templates", "Archiv\\2025"],
 		rules: [{ trigger: " omw ", replacement: "On my way!" }, { trigger: "" }],
 	});
-	assert.equal(normalized.enabled, false);
+	assert.equal("enabled" in normalized, false);
 	assert.equal(normalized.language, "de");
 	assert.deepEqual(normalized.excludedFolders, ["Templates", "Archiv/2025"]);
 	assert.equal(normalized.rules.length, 1);
@@ -548,10 +548,4 @@ test("deviceState stores device-local enabled state with vault scope isolation a
 	};
 	assert.doesNotThrow(() => mod.saveDeviceEnabled(false, throwingApp, throwingFallback));
 	assert.equal(mod.loadDeviceEnabled(throwingApp, throwingFallback), true);
-
-	// 4. Effective enabled helper truth table
-	assert.equal(mod.isReplacioEffectivelyEnabled(true, true), true);
-	assert.equal(mod.isReplacioEffectivelyEnabled(true, false), false);
-	assert.equal(mod.isReplacioEffectivelyEnabled(false, true), false);
-	assert.equal(mod.isReplacioEffectivelyEnabled(false, false), false);
 });
