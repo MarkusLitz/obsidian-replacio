@@ -46,51 +46,6 @@ export class ReplacioSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
-	getSettingDefinitions(): Array<{
-		id: string;
-		name: string;
-		description: string;
-	}> {
-		const s = getStrings(resolveUiLanguage(this.plugin.settings.language));
-		return [
-			{
-				id: "deviceEnabled",
-				name: s.settingDeviceEnabledName,
-				description: s.settingDeviceEnabledDesc,
-			},
-			{
-				id: "language",
-				name: s.settingLanguageName,
-				description: s.settingLanguageDesc,
-			},
-			{
-				id: "backspaceUndo",
-				name: s.settingBackspaceUndoName,
-				description: s.settingBackspaceUndoDesc,
-			},
-			{
-				id: "protectMarkdownContext",
-				name: s.settingProtectMarkdownName,
-				description: s.settingProtectMarkdownDesc,
-			},
-			{
-				id: "autoCapitalize",
-				name: s.settingAutoCapName,
-				description: s.settingAutoCapDesc,
-			},
-			{
-				id: "disableAutoCapitalizeOnMobile",
-				name: s.settingAutoCapMobileOffName,
-				description: s.settingAutoCapMobileOffDesc,
-			},
-			{
-				id: "excludedFolders",
-				name: s.settingExcludedFoldersName,
-				description: s.settingExcludedFoldersDesc,
-			},
-		];
-	}
-
 	hide(): void {
 		if (this.searchTimer !== null) {
 			window.clearTimeout(this.searchTimer);

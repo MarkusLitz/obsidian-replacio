@@ -1,7 +1,7 @@
 {
 	"id": "replacio",
 	"name": "Replacio",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"minAppVersion": "1.5.0",
 	"description": "100% local text expansion and snippet engine with Smart-Case, dynamic placeholders, Backspace undo, Markdown context protection, and JSON/CSV/plist/AHK import & export.",
 	"author": "Markus Litz",
