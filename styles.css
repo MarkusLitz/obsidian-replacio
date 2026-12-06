@@ -34,6 +34,23 @@
 	margin: 0;
 }
 
+.replacio-header-badges {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.replacio-state-pill {
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	color: var(--text-error);
+	background-color: var(--background-secondary);
+	border: 1px solid var(--text-error);
+	border-radius: var(--radius-m);
+	padding: 3px 10px;
+}
+
 .replacio-summary-pill {
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);

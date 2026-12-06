@@ -25,6 +25,7 @@ fs.writeFileSync(
 	entryFile,
 	`
 export * from ${JSON.stringify(path.join(projectRoot, "src/types.ts"))};
+export * from ${JSON.stringify(path.join(projectRoot, "src/deviceState.ts"))};
 export * from ${JSON.stringify(path.join(projectRoot, "src/i18n.ts"))};
 export * from ${JSON.stringify(path.join(projectRoot, "src/placeholders.ts"))};
 export * from ${JSON.stringify(path.join(projectRoot, "src/markdownContext.ts"))};
@@ -477,4 +478,80 @@ test("isProtectedCmPosition matches isProtectedMarkdownPosition without full-doc
 			`Mismatch at offset ${offset}`
 		);
 	}
+});
+
+test("deviceState stores device-local enabled state with vault scope isolation and safe fallbacks", () => {
+	const createMemoryStorage = () => {
+		const map = new Map();
+		return {
+			map,
+			getItem: (k) => (map.has(k) ? map.get(k) : null),
+			setItem: (k, v) => {
+				map.set(k, v);
+			},
+		};
+	};
+
+	// 1. Mocked Obsidian app.loadLocalStorage / app.saveLocalStorage
+	const appStore = new Map();
+	const appA = {
+		appId: "vault-alpha",
+		loadLocalStorage: (k) => (appStore.has(k) ? appStore.get(k) : null),
+		saveLocalStorage: (k, v) => {
+			appStore.set(k, v);
+		},
+	};
+	assert.equal(mod.loadDeviceEnabled(appA), true);
+	mod.saveDeviceEnabled(false, appA);
+	assert.equal(mod.loadDeviceEnabled(appA), false);
+	mod.saveDeviceEnabled(true, appA);
+	assert.equal(mod.loadDeviceEnabled(appA), true);
+
+	// 2. Fallback localStorage with vault scope isolation
+	const mem = createMemoryStorage();
+	const fallbackApp1 = { appId: "app-one" };
+	const fallbackApp2 = { vault: { getName: () => "SecondVault" } };
+	assert.equal(mod.loadDeviceEnabled(fallbackApp1, mem), true);
+	assert.equal(mod.loadDeviceEnabled(fallbackApp2, mem), true);
+
+	mod.saveDeviceEnabled(false, fallbackApp1, mem);
+	assert.equal(mod.loadDeviceEnabled(fallbackApp1, mem), false);
+	assert.equal(mod.loadDeviceEnabled(fallbackApp2, mem), true);
+	assert.equal(
+		mem.getItem("replacio:app-one:device-enabled"),
+		"false"
+	);
+	assert.equal(
+		mod.getFallbackStorageKey(fallbackApp2),
+		"replacio:SecondVault:device-enabled"
+	);
+
+	// 3. Invalid values & throwing storage fall back safely to true
+	mem.setItem("replacio:app-one:device-enabled", "corrupted-value");
+	assert.equal(mod.loadDeviceEnabled(fallbackApp1, mem), true);
+
+	const throwingApp = {
+		loadLocalStorage: () => {
+			throw new Error("storage blocked");
+		},
+		saveLocalStorage: () => {
+			throw new Error("quota exceeded");
+		},
+	};
+	const throwingFallback = {
+		getItem: () => {
+			throw new Error("denied");
+		},
+		setItem: () => {
+			throw new Error("denied");
+		},
+	};
+	assert.doesNotThrow(() => mod.saveDeviceEnabled(false, throwingApp, throwingFallback));
+	assert.equal(mod.loadDeviceEnabled(throwingApp, throwingFallback), true);
+
+	// 4. Effective enabled helper truth table
+	assert.equal(mod.isReplacioEffectivelyEnabled(true, true), true);
+	assert.equal(mod.isReplacioEffectivelyEnabled(true, false), false);
+	assert.equal(mod.isReplacioEffectivelyEnabled(false, true), false);
+	assert.equal(mod.isReplacioEffectivelyEnabled(false, false), false);
 });

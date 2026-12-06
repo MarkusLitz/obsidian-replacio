@@ -1,5 +1,10 @@
 import { Editor, Notice, Platform, Plugin } from "obsidian";
 import {
+	AppStorageLike,
+	loadDeviceEnabled,
+	saveDeviceEnabled,
+} from "./deviceState";
+import {
 	ActiveFileContext,
 	createReplacioEditorExtension,
 } from "./editorExtension";
@@ -17,16 +22,21 @@ export default class ReplacioPlugin extends Plugin {
 		rules: [],
 	};
 	private ruleIndex: CompiledRuleIndex = compileRuleIndex([]);
+	private deviceEnabled = true;
 	private statusBarEl: HTMLElement | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
+		this.deviceEnabled = loadDeviceEnabled(
+			this.app as unknown as AppStorageLike
+		);
 
 		this.registerEditorExtension(
 			createReplacioEditorExtension({
 				getSettings: () => this.settings,
 				getRuleIndex: () => this.ruleIndex,
 				getActiveFileContext: () => this.getActiveFileContext(),
+				isDeviceEnabled: () => this.deviceEnabled,
 				isMobile: () => Platform.isMobile,
 			})
 		);
@@ -34,7 +44,11 @@ export default class ReplacioPlugin extends Plugin {
 		this.statusBarEl = this.addStatusBarItem();
 		this.statusBarEl.addClass("replacio-status-pill");
 		this.registerDomEvent(this.statusBarEl, "click", () => {
-			void this.toggleEnabled();
+			if (this.deviceEnabled && !this.settings.enabled) {
+				void this.toggleEnabled();
+			} else {
+				this.toggleDeviceEnabled();
+			}
 		});
 		this.updateStatusBar();
 
@@ -106,6 +120,24 @@ export default class ReplacioPlugin extends Plugin {
 		};
 	}
 
+	isDeviceEnabled(): boolean {
+		return this.deviceEnabled;
+	}
+
+	setDeviceEnabled(enabled: boolean): void {
+		this.deviceEnabled = enabled;
+		saveDeviceEnabled(enabled, this.app as unknown as AppStorageLike);
+		this.updateStatusBar();
+	}
+
+	toggleDeviceEnabled(): void {
+		this.setDeviceEnabled(!this.deviceEnabled);
+		const s = getStrings(resolveUiLanguage(this.settings.language));
+		new Notice(
+			this.deviceEnabled ? s.noticeDeviceResumed : s.noticeDevicePaused
+		);
+	}
+
 	updateStatusBar(): void {
 		if (!this.statusBarEl) {
 			return;
@@ -120,6 +152,17 @@ export default class ReplacioPlugin extends Plugin {
 
 		this.statusBarEl.removeClass("is-paused");
 		this.statusBarEl.removeClass("is-muted");
+
+		if (!this.deviceEnabled) {
+			this.statusBarEl.setText(`Replacio: ${s.statusDeviceOffLabel}`);
+			this.statusBarEl.addClass("is-paused");
+			this.statusBarEl.setAttribute(
+				"aria-label",
+				s.statusDevicePausedTooltip
+			);
+			this.statusBarEl.setAttribute("title", s.statusDevicePausedTooltip);
+			return;
+		}
 
 		if (!this.settings.enabled) {
 			this.statusBarEl.setText(`Replacio: ${s.statusOffLabel}`);
@@ -152,6 +195,14 @@ export default class ReplacioPlugin extends Plugin {
 
 	private registerCommands(): void {
 		const s = getStrings(resolveUiLanguage(this.settings.language));
+
+		this.addCommand({
+			id: "replacio-toggle-device-enabled",
+			name: s.cmdToggleDeviceEnabled,
+			callback: () => {
+				this.toggleDeviceEnabled();
+			},
+		});
 
 		this.addCommand({
 			id: "replacio-toggle-enabled",

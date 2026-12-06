@@ -6,6 +6,7 @@ import {
 	StateField,
 } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
+import { isReplacioEffectivelyEnabled } from "./deviceState";
 import { getLocaleTag, resolveUiLanguage } from "./i18n";
 import { isFolderExcluded, isProtectedCmPosition } from "./markdownContext";
 import {
@@ -27,6 +28,7 @@ export interface ReplacioExtensionHost {
 	getSettings(): ReplacioSettings;
 	getRuleIndex(): CompiledRuleIndex;
 	getActiveFileContext(): ActiveFileContext;
+	isDeviceEnabled(): boolean;
 	isMobile(): boolean;
 }
 
@@ -63,13 +65,12 @@ function canRunInView(
 	settings: ReplacioSettings,
 	fileCtx: ActiveFileContext
 ): boolean {
-	if (!settings.enabled) {
+	if (!isReplacioEffectivelyEnabled(settings.enabled, host.isDeviceEnabled())) {
 		return false;
 	}
 	if (isFolderExcluded(fileCtx.path, settings.excludedFolders)) {
 		return false;
 	}
-	void host;
 	return true;
 }
 
@@ -89,6 +90,9 @@ function tryBackspaceUndo(
 	host: ReplacioExtensionHost
 ): boolean {
 	const settings = host.getSettings();
+	if (!isReplacioEffectivelyEnabled(settings.enabled, host.isDeviceEnabled())) {
+		return false;
+	}
 	if (!settings.backspaceUndo) {
 		return false;
 	}

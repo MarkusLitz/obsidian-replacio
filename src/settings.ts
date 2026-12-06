@@ -36,6 +36,7 @@ export class ReplacioSettingTab extends PluginSettingTab {
 	private rulesListEl: HTMLElement | null = null;
 	private groupFilterEl: HTMLSelectElement | null = null;
 	private summaryBadgeEl: HTMLElement | null = null;
+	private stateBadgeEl: HTMLElement | null = null;
 	private searchTimer: number | null = null;
 	private excludedFoldersTimer: number | null = null;
 	private pendingExcludedFoldersValue: string | null = null;
@@ -75,11 +76,28 @@ export class ReplacioSettingTab extends PluginSettingTab {
 		// Header + summary badge
 		const headerEl = containerEl.createDiv({ cls: "replacio-settings-header" });
 		headerEl.createEl("h2", { text: s.pluginName });
-		this.summaryBadgeEl = headerEl.createSpan({ cls: "replacio-summary-pill" });
+		const badgesEl = headerEl.createDiv({ cls: "replacio-header-badges" });
+		this.stateBadgeEl = badgesEl.createSpan({
+			cls: "replacio-state-pill is-paused is-hidden",
+		});
+		this.summaryBadgeEl = badgesEl.createSpan({ cls: "replacio-summary-pill" });
+		this.updateStateBadge(s);
 		this.updateSummaryBadge(s);
 
 		// --- 1. General ---
 		new Setting(containerEl).setName(s.settingsGeneralHeading).setHeading();
+
+		new Setting(containerEl)
+			.setName(s.settingDeviceEnabledName)
+			.setDesc(s.settingDeviceEnabledDesc)
+			.addToggle((toggle) => {
+				toggle
+					.setValue(this.plugin.isDeviceEnabled())
+					.onChange((val) => {
+						this.plugin.setDeviceEnabled(val);
+						this.updateStateBadge(s);
+					});
+			});
 
 		new Setting(containerEl)
 			.setName(s.settingEnabledName)
@@ -89,6 +107,7 @@ export class ReplacioSettingTab extends PluginSettingTab {
 					this.plugin.settings.enabled = val;
 					await this.plugin.saveSettings();
 					this.plugin.updateStatusBar();
+					this.updateStateBadge(s);
 				});
 			});
 
@@ -277,6 +296,23 @@ export class ReplacioSettingTab extends PluginSettingTab {
 				});
 			});
 		}
+	}
+
+	private updateStateBadge(s: ReplacioStrings): void {
+		if (!this.stateBadgeEl) {
+			return;
+		}
+		if (!this.plugin.isDeviceEnabled()) {
+			this.stateBadgeEl.setText(s.settingsStateDeviceOff);
+			this.stateBadgeEl.removeClass("is-hidden");
+			return;
+		}
+		if (!this.plugin.settings.enabled) {
+			this.stateBadgeEl.setText(s.settingsStateGlobalOff);
+			this.stateBadgeEl.removeClass("is-hidden");
+			return;
+		}
+		this.stateBadgeEl.addClass("is-hidden");
 	}
 
 	private updateSummaryBadge(s: ReplacioStrings): void {

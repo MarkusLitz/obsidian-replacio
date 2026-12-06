@@ -36,16 +36,21 @@ export interface ReplacioStrings {
 	pluginName: string;
 	statusActiveTooltip: string;
 	statusPausedTooltip: string;
+	statusDevicePausedTooltip: string;
 	statusExcludedTooltip: string;
 	statusOffLabel: string;
+	statusDeviceOffLabel: string;
 	noticePaused: string;
 	noticeResumed: string;
+	noticeDevicePaused: string;
+	noticeDeviceResumed: string;
 	noticeRuleSaved: (trigger: string) => string;
 	noticeRuleDeleted: (trigger: string) => string;
 	noticeImportResult: (added: number, updated: number, skipped: number) => string;
 	noticeNothingToExport: string;
 	noticeExportSuccess: (count: number, format: string) => string;
 
+	cmdToggleDeviceEnabled: string;
 	cmdToggleEnabled: string;
 	cmdQuickAdd: string;
 	cmdAddFromSelection: string;
@@ -53,7 +58,11 @@ export interface ReplacioStrings {
 	menuCreateRule: string;
 
 	settingsSummary: (active: number, total: number) => string;
+	settingsStateDeviceOff: string;
+	settingsStateGlobalOff: string;
 	settingsGeneralHeading: string;
+	settingDeviceEnabledName: string;
+	settingDeviceEnabledDesc: string;
 	settingEnabledName: string;
 	settingEnabledDesc: string;
 	settingLanguageName: string;
@@ -138,12 +147,16 @@ export interface ReplacioStrings {
 
 const DE_STRINGS: ReplacioStrings = {
 	pluginName: "Replacio",
-	statusActiveTooltip: "Replacio aktiv – klicken zum Pausieren",
-	statusPausedTooltip: "Replacio pausiert – klicken zum Aktivieren",
+	statusActiveTooltip: "Replacio aktiv – klicken zum Deaktivieren auf diesem Gerät",
+	statusPausedTooltip: "Replacio global pausiert (alle Geräte) – klicken zum Fortsetzen",
+	statusDevicePausedTooltip: "Replacio auf diesem Gerät deaktiviert – klicken zum Aktivieren",
 	statusExcludedTooltip: "Replacio in diesem Ordner deaktiviert – klicken zum Umschalten",
 	statusOffLabel: "OFF",
-	noticePaused: "Replacio pausiert.",
-	noticeResumed: "Replacio aktiv.",
+	statusDeviceOffLabel: "OFF (Gerät)",
+	noticePaused: "Replacio global pausiert (alle Geräte).",
+	noticeResumed: "Replacio global aktiv (alle Geräte).",
+	noticeDevicePaused: "Replacio auf diesem Gerät deaktiviert.",
+	noticeDeviceResumed: "Replacio auf diesem Gerät aktiviert.",
 	noticeRuleSaved: (trigger) => `Regel „${trigger}“ gespeichert.`,
 	noticeRuleDeleted: (trigger) => `Regel „${trigger}“ gelöscht.`,
 	noticeImportResult: (added, updated, skipped) =>
@@ -151,16 +164,23 @@ const DE_STRINGS: ReplacioStrings = {
 	noticeNothingToExport: "Keine Regeln zum Exportieren vorhanden.",
 	noticeExportSuccess: (count, format) => `${count} Regeln als ${format} exportiert.`,
 
-	cmdToggleEnabled: "Textersetzung pausieren / fortsetzen",
+	cmdToggleDeviceEnabled: "Auf diesem Gerät aktivieren / deaktivieren",
+	cmdToggleEnabled: "Global pausieren / fortsetzen (alle Geräte)",
 	cmdQuickAdd: "Neue Regel hinzufügen (Quick-Add)",
 	cmdAddFromSelection: "Markierten Text als Replacio-Regel anlegen",
 	cmdImportRules: "Regeln importieren (JSON / CSV / plist / AHK)",
 	menuCreateRule: "Als Replacio-Regel anlegen",
 
 	settingsSummary: (active, total) => `${active} von ${total} Regeln aktiv`,
+	settingsStateDeviceOff: "Auf diesem Gerät aus",
+	settingsStateGlobalOff: "Global pausiert",
 	settingsGeneralHeading: "Allgemein",
-	settingEnabledName: "Textersetzung aktiv",
-	settingEnabledDesc: "Schaltet alle Textersetzungen und Textbausteine global ein oder aus.",
+	settingDeviceEnabledName: "Auf diesem Gerät aktiv",
+	settingDeviceEnabledDesc:
+		"Gilt nur lokal für dieses Gerät und wird nicht über Obsidian Sync oder Git synchronisiert.",
+	settingEnabledName: "Global aktiv (alle Geräte)",
+	settingEnabledDesc:
+		"Hauptschalter für alle Textersetzungen – wird in data.json gespeichert und über alle Geräte synchronisiert.",
 	settingLanguageName: "Sprache / Language",
 	settingLanguageDesc: "Automatisch anhand der Obsidian-Sprache oder fest wählen.",
 	languageAuto: "Automatisch (Obsidian)",
@@ -251,12 +271,16 @@ const DE_STRINGS: ReplacioStrings = {
 
 const EN_STRINGS: ReplacioStrings = {
 	pluginName: "Replacio",
-	statusActiveTooltip: "Replacio active – click to pause",
-	statusPausedTooltip: "Replacio paused – click to resume",
+	statusActiveTooltip: "Replacio active – click to disable on this device",
+	statusPausedTooltip: "Replacio paused globally (all devices) – click to resume",
+	statusDevicePausedTooltip: "Replacio disabled on this device – click to enable",
 	statusExcludedTooltip: "Replacio disabled in this folder – click to toggle",
 	statusOffLabel: "OFF",
-	noticePaused: "Replacio paused.",
-	noticeResumed: "Replacio active.",
+	statusDeviceOffLabel: "OFF (Device)",
+	noticePaused: "Replacio paused globally (all devices).",
+	noticeResumed: "Replacio active globally (all devices).",
+	noticeDevicePaused: "Replacio disabled on this device.",
+	noticeDeviceResumed: "Replacio enabled on this device.",
 	noticeRuleSaved: (trigger) => `Rule "${trigger}" saved.`,
 	noticeRuleDeleted: (trigger) => `Rule "${trigger}" deleted.`,
 	noticeImportResult: (added, updated, skipped) =>
@@ -264,16 +288,23 @@ const EN_STRINGS: ReplacioStrings = {
 	noticeNothingToExport: "No rules to export.",
 	noticeExportSuccess: (count, format) => `Exported ${count} rule(s) as ${format}.`,
 
-	cmdToggleEnabled: "Pause / resume text expansion",
+	cmdToggleDeviceEnabled: "Enable / disable on this device",
+	cmdToggleEnabled: "Pause / resume globally (all devices)",
 	cmdQuickAdd: "Add new rule (Quick-Add)",
 	cmdAddFromSelection: "Create Replacio rule from selection",
 	cmdImportRules: "Import rules (JSON / CSV / plist / AHK)",
 	menuCreateRule: "Create Replacio rule",
 
 	settingsSummary: (active, total) => `${active} of ${total} rules active`,
+	settingsStateDeviceOff: "Off on this device",
+	settingsStateGlobalOff: "Paused globally",
 	settingsGeneralHeading: "General",
-	settingEnabledName: "Enable text expansion",
-	settingEnabledDesc: "Globally enable or pause all text replacements and snippets.",
+	settingDeviceEnabledName: "Active on this device",
+	settingDeviceEnabledDesc:
+		"Applies only to this device locally and is never synced via Obsidian Sync or Git.",
+	settingEnabledName: "Globally active (all devices)",
+	settingEnabledDesc:
+		"Master switch for all text expansions – saved in data.json and synced across all devices.",
 	settingLanguageName: "Language / Sprache",
 	settingLanguageDesc: "Automatically match Obsidian's language or pick a fixed language.",
 	languageAuto: "Automatic (Obsidian)",
