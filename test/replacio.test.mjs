@@ -376,3 +376,105 @@ test("i18n and settings normalization work reliably", () => {
 	assert.equal(normalized.rules[0].trigger, "omw");
 	assert.equal(normalized.rules[0].enabled, true);
 });
+
+test("CompiledRuleIndex matches identically to findRuleMatch and scales to 5,000 rules quickly", () => {
+	const index = mod.compileRuleIndex(sampleRules);
+	assert.equal(index.activeCount, 7);
+
+	const probes = [
+		"omw",
+		"I am omw",
+		"fomw",
+		"https://example.com/omw",
+		"Text (mfg)",
+		"(c)",
+		";mail",
+		";mailwork",
+		"off",
+		"id",
+		"ID",
+	];
+	for (const probe of probes) {
+		assert.deepEqual(
+			mod.findRuleMatchIndexed(probe, index),
+			mod.findRuleMatch(probe, sampleRules)
+		);
+	}
+
+	const bulkRules = [];
+	for (let i = 0; i < 5000; i++) {
+		bulkRules.push({
+			id: `b_${i}`,
+			trigger: `abbr_${i}`,
+			replacement: `Expanded value ${i}`,
+			group: i % 5 === 0 ? "Work" : "",
+			enabled: i !== 4999,
+		});
+	}
+
+	const t0 = performance.now();
+	const bulkIndex = mod.compileRuleIndex(bulkRules);
+	const compileMs = performance.now() - t0;
+	assert.equal(bulkIndex.activeCount, 4999);
+	assert.ok(compileMs < 100, `compileRuleIndex took ${compileMs.toFixed(2)}ms`);
+
+	const t1 = performance.now();
+	for (let i = 0; i < 1000; i++) {
+		const hit = mod.findRuleMatchIndexed("hello abbr_4321", bulkIndex);
+		assert.equal(hit?.rule.id, "b_4321");
+		const miss = mod.findRuleMatchIndexed("hello ordinary_word", bulkIndex);
+		assert.equal(miss, null);
+	}
+	const lookupMs = performance.now() - t1;
+	assert.ok(lookupMs < 100, `1,000 indexed lookups took ${lookupMs.toFixed(2)}ms`);
+	assert.equal(mod.findRuleMatchIndexed("abbr_4999", bulkIndex), null);
+});
+
+test("isProtectedCmPosition matches isProtectedMarkdownPosition without full-doc split", () => {
+	const lines = [
+		"---",
+		"title: omw",
+		"---",
+		"Normal omw text.",
+		"Inline `omw` and [[omw]]",
+		"```js",
+		"omw",
+		"```",
+	];
+	const docText = lines.join("\n");
+	const lineStarts = [];
+	let pos = 0;
+	for (const line of lines) {
+		lineStarts.push(pos);
+		pos += line.length + 1;
+	}
+
+	const mockDoc = {
+		lines: lines.length,
+		length: docText.length,
+		line(n) {
+			return { text: lines[n - 1] };
+		},
+		lineAt(p) {
+			let idx = 0;
+			for (let i = 0; i < lines.length; i++) {
+				if (p >= lineStarts[i]) {
+					idx = i;
+				}
+			}
+			return {
+				number: idx + 1,
+				from: lineStarts[idx],
+				text: lines[idx],
+			};
+		},
+	};
+
+	for (let offset = 0; offset <= docText.length; offset++) {
+		assert.equal(
+			mod.isProtectedCmPosition(mockDoc, offset),
+			mod.isProtectedMarkdownPosition(docText, offset),
+			`Mismatch at offset ${offset}`
+		);
+	}
+});

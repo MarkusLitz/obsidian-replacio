@@ -206,40 +206,31 @@ function isInsideUrlOrLink(line: string, col: number): boolean {
 	return false;
 }
 
-export function isProtectedMarkdownPosition(docText: string, offset: number): boolean {
-	const clampedOffset = Math.max(0, Math.min(offset, docText.length));
-	const lines = docText.split(/\r?\n/);
+export interface CmDocLike {
+	lines: number;
+	length?: number;
+	lineAt(pos: number): { number: number; from: number; text: string };
+	line(n: number): { text: string };
+}
 
-	let pos = 0;
-	let targetLineIdx = 0;
-	let targetCol = 0;
-
-	// Locate line index and column offset
-	let running = 0;
-	for (let i = 0; i < lines.length; i++) {
-		const lineLen = lines[i].length;
-		const lineEnd = running + lineLen;
-		if (clampedOffset <= lineEnd || i === lines.length - 1) {
-			targetLineIdx = i;
-			targetCol = Math.max(0, Math.min(lineLen, clampedOffset - running));
-			break;
-		}
-		// Advance past line ending (\r\n or \n)
-		const nlLen = docText[lineEnd] === "\r" && docText[lineEnd + 1] === "\n" ? 2 : 1;
-		running = lineEnd + nlLen;
-		pos = running;
-	}
-	void pos;
-
+function isProtectedLinePosition(
+	getLine: (zeroBasedIdx: number) => string,
+	targetLineIdx: number,
+	targetCol: number
+): boolean {
 	// Scan structural block states from line 0 up to targetLineIdx
 	let inFrontmatter = false;
 	let frontmatterClosed = false;
 	let fenceChar: "`" | "~" | null = null;
 	let fenceLen = 0;
 	let inDisplayMath = false;
+	let targetLineText = "";
 
 	for (let i = 0; i <= targetLineIdx; i++) {
-		const line = lines[i];
+		const line = getLine(i);
+		if (i === targetLineIdx) {
+			targetLineText = line;
+		}
 		const trimmed = line.trim();
 
 		// 1. YAML Frontmatter (only valid starting on line 0)
@@ -330,16 +321,58 @@ export function isProtectedMarkdownPosition(docText: string, offset: number): bo
 		}
 	}
 
-	const currentLine = lines[targetLineIdx] ?? "";
-	if (isInsideInlineCode(currentLine, targetCol)) {
+	if (isInsideInlineCode(targetLineText, targetCol)) {
 		return true;
 	}
-	if (isInsideInlineOrSingleLineMath(currentLine, targetCol)) {
+	if (isInsideInlineOrSingleLineMath(targetLineText, targetCol)) {
 		return true;
 	}
-	if (isInsideUrlOrLink(currentLine, targetCol)) {
+	if (isInsideUrlOrLink(targetLineText, targetCol)) {
 		return true;
 	}
 
 	return false;
+}
+
+export function isProtectedCmPosition(doc: CmDocLike, pos: number): boolean {
+	const maxLen = typeof doc.length === "number" ? doc.length : pos;
+	const clamped = Math.max(0, Math.min(pos, maxLen));
+	const line = doc.lineAt(clamped);
+	const targetLineIdx = Math.max(0, line.number - 1);
+	const targetCol = Math.max(0, Math.min(line.text.length, clamped - line.from));
+	return isProtectedLinePosition(
+		(zeroBasedIdx) =>
+			zeroBasedIdx === targetLineIdx ? line.text : doc.line(zeroBasedIdx + 1).text,
+		targetLineIdx,
+		targetCol
+	);
+}
+
+export function isProtectedMarkdownPosition(docText: string, offset: number): boolean {
+	const clampedOffset = Math.max(0, Math.min(offset, docText.length));
+	const lines = docText.split(/\r?\n/);
+
+	let targetLineIdx = 0;
+	let targetCol = 0;
+
+	// Locate line index and column offset
+	let running = 0;
+	for (let i = 0; i < lines.length; i++) {
+		const lineLen = lines[i].length;
+		const lineEnd = running + lineLen;
+		if (clampedOffset <= lineEnd || i === lines.length - 1) {
+			targetLineIdx = i;
+			targetCol = Math.max(0, Math.min(lineLen, clampedOffset - running));
+			break;
+		}
+		// Advance past line ending (\r\n or \n)
+		const nlLen = docText[lineEnd] === "\r" && docText[lineEnd + 1] === "\n" ? 2 : 1;
+		running = lineEnd + nlLen;
+	}
+
+	return isProtectedLinePosition(
+		(zeroBasedIdx) => lines[zeroBasedIdx] ?? "",
+		targetLineIdx,
+		targetCol
+	);
 }

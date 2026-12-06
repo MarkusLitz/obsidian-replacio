@@ -98,6 +98,107 @@ export function hasValidLeftBoundary(
 	return true;
 }
 
+export interface CompiledRuleIndex {
+	activeCount: number;
+	maxTriggerLength: number;
+	lengthsDesc: number[];
+	exactByLength: Map<number, Map<string, ReplacioRule>>;
+	ciByLength: Map<number, Map<string, ReplacioRule>>;
+}
+
+export function compileRuleIndex(rules: ReplacioRule[]): CompiledRuleIndex {
+	const exactByLength = new Map<number, Map<string, ReplacioRule>>();
+	const ciByLength = new Map<number, Map<string, ReplacioRule>>();
+	const lengthSet = new Set<number>();
+	let activeCount = 0;
+	let maxTriggerLength = 0;
+
+	for (const rule of rules) {
+		if (!rule.enabled) {
+			continue;
+		}
+		activeCount++;
+		const len = rule.trigger.length;
+		if (len === 0) {
+			continue;
+		}
+		lengthSet.add(len);
+		if (len > maxTriggerLength) {
+			maxTriggerLength = len;
+		}
+
+		if (rule.caseSensitive) {
+			let bucket = exactByLength.get(len);
+			if (!bucket) {
+				bucket = new Map<string, ReplacioRule>();
+				exactByLength.set(len, bucket);
+			}
+			if (!bucket.has(rule.trigger)) {
+				bucket.set(rule.trigger, rule);
+			}
+		} else {
+			const lower = rule.trigger.toLowerCase();
+			let bucket = ciByLength.get(len);
+			if (!bucket) {
+				bucket = new Map<string, ReplacioRule>();
+				ciByLength.set(len, bucket);
+			}
+			if (!bucket.has(lower)) {
+				bucket.set(lower, rule);
+			}
+		}
+	}
+
+	const lengthsDesc = Array.from(lengthSet).sort((a, b) => b - a);
+	return {
+		activeCount,
+		maxTriggerLength,
+		lengthsDesc,
+		exactByLength,
+		ciByLength,
+	};
+}
+
+export function findRuleMatchIndexed(
+	lineBeforeCursor: string,
+	index: CompiledRuleIndex
+): RuleMatch | null {
+	if (!lineBeforeCursor || index.lengthsDesc.length === 0) {
+		return null;
+	}
+
+	const lineLen = lineBeforeCursor.length;
+	for (const len of index.lengthsDesc) {
+		if (len > lineLen) {
+			continue;
+		}
+		const start = lineLen - len;
+		const candidate = lineBeforeCursor.slice(start);
+
+		const exactRule = index.exactByLength.get(len)?.get(candidate);
+		const matchedRule =
+			exactRule ??
+			index.ciByLength.get(len)?.get(candidate.toLowerCase());
+
+		if (!matchedRule) {
+			continue;
+		}
+
+		const beforeTrigger = lineBeforeCursor.slice(0, start);
+		if (!hasValidLeftBoundary(beforeTrigger, matchedRule.trigger)) {
+			continue;
+		}
+
+		return {
+			rule: matchedRule,
+			matchedText: candidate,
+			startIndexInLine: start,
+		};
+	}
+
+	return null;
+}
+
 export function findRuleMatch(
 	lineBeforeCursor: string,
 	rules: ReplacioRule[]
@@ -105,40 +206,7 @@ export function findRuleMatch(
 	if (!lineBeforeCursor || rules.length === 0) {
 		return null;
 	}
-
-	const activeRules = rules
-		.filter((r) => r.enabled && r.trigger.length > 0)
-		.slice()
-		.sort((a, b) => b.trigger.length - a.trigger.length);
-
-	for (const rule of activeRules) {
-		const len = rule.trigger.length;
-		if (lineBeforeCursor.length < len) {
-			continue;
-		}
-		const start = lineBeforeCursor.length - len;
-		const candidate = lineBeforeCursor.slice(start);
-		const matches = rule.caseSensitive
-			? candidate === rule.trigger
-			: candidate.toLowerCase() === rule.trigger.toLowerCase();
-
-		if (!matches) {
-			continue;
-		}
-
-		const beforeTrigger = lineBeforeCursor.slice(0, start);
-		if (!hasValidLeftBoundary(beforeTrigger, rule.trigger)) {
-			continue;
-		}
-
-		return {
-			rule,
-			matchedText: candidate,
-			startIndexInLine: start,
-		};
-	}
-
-	return null;
+	return findRuleMatchIndexed(lineBeforeCursor, compileRuleIndex(rules));
 }
 
 export function buildExpansion(

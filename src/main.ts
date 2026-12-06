@@ -5,6 +5,7 @@ import {
 } from "./editorExtension";
 import { getStrings, resolveUiLanguage } from "./i18n";
 import { isFolderExcluded } from "./markdownContext";
+import { CompiledRuleIndex, compileRuleIndex } from "./matcher";
 import { ImportRulesModal, QuickAddRuleModal } from "./modals";
 import { ReplacioSettingTab } from "./settings";
 import { DEFAULT_SETTINGS, ReplacioSettings, normalizeSettings } from "./types";
@@ -15,6 +16,7 @@ export default class ReplacioPlugin extends Plugin {
 		excludedFolders: [],
 		rules: [],
 	};
+	private ruleIndex: CompiledRuleIndex = compileRuleIndex([]);
 	private statusBarEl: HTMLElement | null = null;
 
 	async onload(): Promise<void> {
@@ -23,6 +25,7 @@ export default class ReplacioPlugin extends Plugin {
 		this.registerEditorExtension(
 			createReplacioEditorExtension({
 				getSettings: () => this.settings,
+				getRuleIndex: () => this.ruleIndex,
 				getActiveFileContext: () => this.getActiveFileContext(),
 				isMobile: () => Platform.isMobile,
 			})
@@ -70,12 +73,22 @@ export default class ReplacioPlugin extends Plugin {
 		this.statusBarEl = null;
 	}
 
+	getRuleIndex(): CompiledRuleIndex {
+		return this.ruleIndex;
+	}
+
+	rebuildRuleIndex(): void {
+		this.ruleIndex = compileRuleIndex(this.settings.rules);
+	}
+
 	async loadSettings(): Promise<void> {
 		const raw = await this.loadData();
 		this.settings = normalizeSettings(raw);
+		this.rebuildRuleIndex();
 	}
 
 	async saveSettings(): Promise<void> {
+		this.rebuildRuleIndex();
 		await this.saveData(this.settings);
 	}
 
@@ -98,7 +111,7 @@ export default class ReplacioPlugin extends Plugin {
 			return;
 		}
 		const s = getStrings(resolveUiLanguage(this.settings.language));
-		const activeCount = this.settings.rules.filter((r) => r.enabled).length;
+		const activeCount = this.ruleIndex.activeCount;
 		const fileCtx = this.getActiveFileContext();
 		const excluded = isFolderExcluded(
 			fileCtx.path,

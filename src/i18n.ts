@@ -127,6 +127,13 @@ export interface ReplacioStrings {
 	importPreviewEmpty: string;
 	importParseError: (msg: string) => string;
 	importConfirmButton: string;
+
+	paginationRange: (start: number, end: number, total: number) => string;
+	paginationPage: (page: number, totalPages: number) => string;
+	paginationFirst: string;
+	paginationPrev: string;
+	paginationNext: string;
+	paginationLast: string;
 }
 
 const DE_STRINGS: ReplacioStrings = {
@@ -233,6 +240,13 @@ const DE_STRINGS: ReplacioStrings = {
 	importPreviewEmpty: "Noch keine gültigen Regeln erkannt.",
 	importParseError: (msg) => `Fehler beim Parsen: ${msg}`,
 	importConfirmButton: "Regeln importieren",
+
+	paginationRange: (start, end, total) => `Zeige ${start}–${end} von ${total}`,
+	paginationPage: (page, totalPages) => `Seite ${page} / ${totalPages}`,
+	paginationFirst: "Erste Seite",
+	paginationPrev: "Vorherige Seite",
+	paginationNext: "Nächste Seite",
+	paginationLast: "Letzte Seite",
 };
 
 const EN_STRINGS: ReplacioStrings = {
@@ -339,6 +353,13 @@ const EN_STRINGS: ReplacioStrings = {
 	importPreviewEmpty: "No valid rules detected yet.",
 	importParseError: (msg) => `Parse error: ${msg}`,
 	importConfirmButton: "Import rules",
+
+	paginationRange: (start, end, total) => `Showing ${start}–${end} of ${total}`,
+	paginationPage: (page, totalPages) => `Page ${page} / ${totalPages}`,
+	paginationFirst: "First page",
+	paginationPrev: "Previous page",
+	paginationNext: "Next page",
+	paginationLast: "Last page",
 };
 
 export function getStrings(lang: ResolvedLanguage): ReplacioStrings {

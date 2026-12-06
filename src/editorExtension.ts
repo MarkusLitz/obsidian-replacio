@@ -7,11 +7,12 @@ import {
 } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { getLocaleTag, resolveUiLanguage } from "./i18n";
-import { isFolderExcluded, isProtectedMarkdownPosition } from "./markdownContext";
+import { isFolderExcluded, isProtectedCmPosition } from "./markdownContext";
 import {
+	CompiledRuleIndex,
 	buildExpansion,
 	classifyTriggerChar,
-	findRuleMatch,
+	findRuleMatchIndexed,
 	shouldAutoCapitalize,
 } from "./matcher";
 import { ReplacioSettings } from "./types";
@@ -24,6 +25,7 @@ export interface ActiveFileContext {
 
 export interface ReplacioExtensionHost {
 	getSettings(): ReplacioSettings;
+	getRuleIndex(): CompiledRuleIndex;
 	getActiveFileContext(): ActiveFileContext;
 	isMobile(): boolean;
 }
@@ -79,7 +81,7 @@ function isProtectedAt(
 	if (!settings.protectMarkdownContext) {
 		return false;
 	}
-	return isProtectedMarkdownPosition(view.state.doc.toString(), pos);
+	return isProtectedCmPosition(view.state.doc, pos);
 }
 
 function tryBackspaceUndo(
@@ -144,14 +146,15 @@ export function createReplacioEditorExtension(
 
 		// Case A: Word-ending trigger (space or punctuation)
 		if (triggerKind !== null && (from === to || text.length > 1)) {
-			if (!isProtectedAt(view, from, settings)) {
+			const ruleIndex = host.getRuleIndex();
+			if (ruleIndex.lengthsDesc.length > 0) {
 				const line = view.state.doc.lineAt(from);
 				const beforeInDoc = view.state.doc.sliceString(line.from, from);
 				const prefixInText = text.slice(0, -1);
 				const virtualBefore = beforeInDoc + prefixInText;
 
-				const match = findRuleMatch(virtualBefore, settings.rules);
-				if (match) {
+				const match = findRuleMatchIndexed(virtualBefore, ruleIndex);
+				if (match && !isProtectedAt(view, from, settings)) {
 					const locale = getLocaleForHost(settings);
 					const expansion = buildExpansion(match, triggerKind, lastChar, {
 						locale,
@@ -200,47 +203,110 @@ export function createReplacioEditorExtension(
 			from === to &&
 			text.length === 1
 		) {
-			if (!isProtectedAt(view, from, settings)) {
-				const docBefore = view.state.doc.sliceString(
-					Math.max(0, from - 200),
-					from
-				);
-				if (shouldAutoCapitalize(docBefore, text)) {
-					const locale = getLocaleForHost(settings);
-					const upper = text.toLocaleUpperCase(locale);
-					if (upper !== text) {
-						view.dispatch({
-							changes: { from, to, insert: text },
-							selection: { anchor: from + text.length },
-							userEvent: "input.type",
-						});
+			const docBefore = view.state.doc.sliceString(
+				Math.max(0, from - 200),
+				from
+			);
+			if (
+				shouldAutoCapitalize(docBefore, text) &&
+				!isProtectedAt(view, from, settings)
+			) {
+				const locale = getLocaleForHost(settings);
+				const upper = text.toLocaleUpperCase(locale);
+				if (upper !== text) {
+					view.dispatch({
+						changes: { from, to, insert: text },
+						selection: { anchor: from + text.length },
+						userEvent: "input.type",
+					});
 
-						const newCursor = from + upper.length;
-						view.dispatch({
-							changes: {
-								from,
-								to: from + text.length,
-								insert: upper,
-							},
-							selection: { anchor: newCursor },
-							effects: setReplacioUndoEffect.of({
-								from,
-								to: newCursor,
-								originalText: text,
-								cursorAfter: newCursor,
-								kind: "autocap",
-							}),
-							userEvent: "replacio.autocap",
-							annotations: replacioAnnotation.of("autocap"),
-						});
-						return true;
-					}
+					const newCursor = from + upper.length;
+					view.dispatch({
+						changes: {
+							from,
+							to: from + text.length,
+							insert: upper,
+						},
+						selection: { anchor: newCursor },
+						effects: setReplacioUndoEffect.of({
+							from,
+							to: newCursor,
+							originalText: text,
+							cursorAfter: newCursor,
+							kind: "autocap",
+						}),
+						userEvent: "replacio.autocap",
+						annotations: replacioAnnotation.of("autocap"),
+					});
+					return true;
 				}
 			}
 		}
 
 		return false;
 	});
+
+	const tryKeyTrigger = (
+		view: EditorView,
+		triggerKind: "tab" | "enter",
+		triggerChar: string
+	): boolean => {
+		if (view.composing) {
+			return false;
+		}
+		const sel = view.state.selection;
+		if (sel.ranges.length > 1 || !sel.main.empty) {
+			return false;
+		}
+		const settings = host.getSettings();
+		const fileCtx = host.getActiveFileContext();
+		if (!canRunInView(host, settings, fileCtx)) {
+			return false;
+		}
+		const ruleIndex = host.getRuleIndex();
+		if (ruleIndex.lengthsDesc.length === 0) {
+			return false;
+		}
+
+		const head = sel.main.head;
+		const line = view.state.doc.lineAt(head);
+		const beforeInLine = view.state.doc.sliceString(line.from, head);
+		const match = findRuleMatchIndexed(beforeInLine, ruleIndex);
+		if (!match || isProtectedAt(view, head, settings)) {
+			return false;
+		}
+
+		const expansion = buildExpansion(match, triggerKind, triggerChar, {
+			locale: getLocaleForHost(settings),
+			title: fileCtx.title,
+			folder: fileCtx.folder,
+		});
+
+		const replaceFrom = line.from + match.startIndexInLine;
+		const newCursor = replaceFrom + expansion.cursorOffset;
+
+		view.dispatch({
+			changes: {
+				from: replaceFrom,
+				to: head,
+				insert: expansion.insertText,
+			},
+			selection: { anchor: newCursor },
+			effects: setReplacioUndoEffect.of({
+				from: replaceFrom,
+				to: replaceFrom + expansion.insertText.length,
+				originalText: expansion.originalWithTrigger,
+				cursorAfter: newCursor,
+				kind: "expand",
+			}),
+			userEvent: "replacio.expand",
+			annotations: replacioAnnotation.of("expand"),
+		});
+
+		// For Tab: always consume Tab (true).
+		// For Enter: consume Enter only when {{cursor}} is present; otherwise let Obsidian handle newline.
+		return triggerKind === "tab" ? true : expansion.consumeTrigger;
+	};
 
 	const keymapExt = Prec.high(
 		keymap.of([
@@ -250,120 +316,11 @@ export function createReplacioEditorExtension(
 			},
 			{
 				key: "Tab",
-				run: (view) => {
-					if (view.composing) {
-						return false;
-					}
-					const sel = view.state.selection;
-					if (sel.ranges.length > 1 || !sel.main.empty) {
-						return false;
-					}
-					const settings = host.getSettings();
-					const fileCtx = host.getActiveFileContext();
-					if (!canRunInView(host, settings, fileCtx)) {
-						return false;
-					}
-
-					const head = sel.main.head;
-					if (isProtectedAt(view, head, settings)) {
-						return false;
-					}
-
-					const line = view.state.doc.lineAt(head);
-					const beforeInLine = view.state.doc.sliceString(line.from, head);
-					const match = findRuleMatch(beforeInLine, settings.rules);
-					if (!match) {
-						return false;
-					}
-
-					const expansion = buildExpansion(match, "tab", "\t", {
-						locale: getLocaleForHost(settings),
-						title: fileCtx.title,
-						folder: fileCtx.folder,
-					});
-
-					const replaceFrom = line.from + match.startIndexInLine;
-					const newCursor = replaceFrom + expansion.cursorOffset;
-
-					view.dispatch({
-						changes: {
-							from: replaceFrom,
-							to: head,
-							insert: expansion.insertText,
-						},
-						selection: { anchor: newCursor },
-						effects: setReplacioUndoEffect.of({
-							from: replaceFrom,
-							to: replaceFrom + expansion.insertText.length,
-							originalText: expansion.originalWithTrigger,
-							cursorAfter: newCursor,
-							kind: "expand",
-						}),
-						userEvent: "replacio.expand",
-						annotations: replacioAnnotation.of("expand"),
-					});
-					return true;
-				},
+				run: (view) => tryKeyTrigger(view, "tab", "\t"),
 			},
 			{
 				key: "Enter",
-				run: (view) => {
-					if (view.composing) {
-						return false;
-					}
-					const sel = view.state.selection;
-					if (sel.ranges.length > 1 || !sel.main.empty) {
-						return false;
-					}
-					const settings = host.getSettings();
-					const fileCtx = host.getActiveFileContext();
-					if (!canRunInView(host, settings, fileCtx)) {
-						return false;
-					}
-
-					const head = sel.main.head;
-					if (isProtectedAt(view, head, settings)) {
-						return false;
-					}
-
-					const line = view.state.doc.lineAt(head);
-					const beforeInLine = view.state.doc.sliceString(line.from, head);
-					const match = findRuleMatch(beforeInLine, settings.rules);
-					if (!match) {
-						return false;
-					}
-
-					const expansion = buildExpansion(match, "enter", "\n", {
-						locale: getLocaleForHost(settings),
-						title: fileCtx.title,
-						folder: fileCtx.folder,
-					});
-
-					const replaceFrom = line.from + match.startIndexInLine;
-					const newCursor = replaceFrom + expansion.cursorOffset;
-
-					view.dispatch({
-						changes: {
-							from: replaceFrom,
-							to: head,
-							insert: expansion.insertText,
-						},
-						selection: { anchor: newCursor },
-						effects: setReplacioUndoEffect.of({
-							from: replaceFrom,
-							to: replaceFrom + expansion.insertText.length,
-							originalText: expansion.originalWithTrigger,
-							cursorAfter: newCursor,
-							kind: "expand",
-						}),
-						userEvent: "replacio.expand",
-						annotations: replacioAnnotation.of("expand"),
-					});
-
-					// Return true only when {{cursor}} is present so cursor stays at marker;
-					// otherwise let Obsidian handle newline / list continuation natively.
-					return expansion.consumeTrigger;
-				},
+				run: (view) => tryKeyTrigger(view, "enter", "\n"),
 			},
 		])
 	);

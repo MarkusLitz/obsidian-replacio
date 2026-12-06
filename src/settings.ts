@@ -26,17 +26,43 @@ interface RuleDraft {
 }
 
 export class ReplacioSettingTab extends PluginSettingTab {
+	private static readonly PAGE_SIZE = 50;
+
 	private readonly plugin: ReplacioPlugin;
 	private searchQuery = "";
 	private selectedGroup = "__all__";
+	private currentPage = 0;
 	private editingDraft: RuleDraft | null = null;
 	private rulesListEl: HTMLElement | null = null;
 	private groupFilterEl: HTMLSelectElement | null = null;
 	private summaryBadgeEl: HTMLElement | null = null;
+	private searchTimer: number | null = null;
+	private excludedFoldersTimer: number | null = null;
+	private pendingExcludedFoldersValue: string | null = null;
 
 	constructor(app: App, plugin: ReplacioPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
+	}
+
+	hide(): void {
+		if (this.searchTimer !== null) {
+			window.clearTimeout(this.searchTimer);
+			this.searchTimer = null;
+		}
+		if (this.excludedFoldersTimer !== null) {
+			window.clearTimeout(this.excludedFoldersTimer);
+			this.excludedFoldersTimer = null;
+			if (this.pendingExcludedFoldersValue !== null) {
+				this.plugin.settings.excludedFolders = normalizeExcludedFolders(
+					this.pendingExcludedFoldersValue.split(/[,\n]/)
+				);
+				this.pendingExcludedFoldersValue = null;
+				void this.plugin.saveSettings();
+				this.plugin.updateStatusBar();
+			}
+		}
+		this.editingDraft = null;
 	}
 
 	display(): void {
@@ -143,12 +169,20 @@ export class ReplacioSettingTab extends PluginSettingTab {
 				text
 					.setPlaceholder(s.settingExcludedFoldersPlaceholder)
 					.setValue(this.plugin.settings.excludedFolders.join(", "))
-					.onChange(async (val) => {
-						this.plugin.settings.excludedFolders = normalizeExcludedFolders(
-							val.split(/[,\n]/)
-						);
-						await this.plugin.saveSettings();
-						this.plugin.updateStatusBar();
+					.onChange((val) => {
+						this.pendingExcludedFoldersValue = val;
+						if (this.excludedFoldersTimer !== null) {
+							window.clearTimeout(this.excludedFoldersTimer);
+						}
+						this.excludedFoldersTimer = window.setTimeout(async () => {
+							this.excludedFoldersTimer = null;
+							const raw = this.pendingExcludedFoldersValue ?? "";
+							this.pendingExcludedFoldersValue = null;
+							this.plugin.settings.excludedFolders =
+								normalizeExcludedFolders(raw.split(/[,\n]/));
+							await this.plugin.saveSettings();
+							this.plugin.updateStatusBar();
+						}, 300);
 					});
 			});
 
@@ -165,7 +199,14 @@ export class ReplacioSettingTab extends PluginSettingTab {
 		searchInput.value = this.searchQuery;
 		searchInput.addEventListener("input", () => {
 			this.searchQuery = searchInput.value;
-			this.renderRulesList();
+			if (this.searchTimer !== null) {
+				window.clearTimeout(this.searchTimer);
+			}
+			this.searchTimer = window.setTimeout(() => {
+				this.searchTimer = null;
+				this.currentPage = 0;
+				this.renderRulesList();
+			}, 120);
 		});
 
 		this.groupFilterEl = toolbarEl.createEl("select", {
@@ -174,6 +215,7 @@ export class ReplacioSettingTab extends PluginSettingTab {
 		this.populateGroupFilter(s);
 		this.groupFilterEl.addEventListener("change", () => {
 			this.selectedGroup = this.groupFilterEl?.value ?? "__all__";
+			this.currentPage = 0;
 			this.renderRulesList();
 		});
 
@@ -242,7 +284,7 @@ export class ReplacioSettingTab extends PluginSettingTab {
 			return;
 		}
 		const total = this.plugin.settings.rules.length;
-		const active = this.plugin.settings.rules.filter((r) => r.enabled).length;
+		const active = this.plugin.getRuleIndex().activeCount;
 		this.summaryBadgeEl.setText(s.settingsSummary(active, total));
 	}
 
@@ -333,13 +375,121 @@ export class ReplacioSettingTab extends PluginSettingTab {
 			return;
 		}
 
-		for (const rule of filtered) {
+		const pageSize = ReplacioSettingTab.PAGE_SIZE;
+		const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+		if (this.currentPage >= totalPages) {
+			this.currentPage = totalPages - 1;
+		}
+		if (this.currentPage < 0) {
+			this.currentPage = 0;
+		}
+
+		const pageStart = this.currentPage * pageSize;
+		const pageEnd = Math.min(filtered.length, pageStart + pageSize);
+		const pageItems = filtered.slice(pageStart, pageEnd);
+
+		const offscreen = document.createElement("div");
+
+		if (filtered.length > pageSize) {
+			this.renderPaginationBar(
+				offscreen,
+				filtered.length,
+				pageStart,
+				pageEnd,
+				totalPages,
+				s
+			);
+		}
+
+		for (const rule of pageItems) {
 			if (this.editingDraft && this.editingDraft.id === rule.id) {
-				this.renderRuleEditorCard(container, this.editingDraft, s);
+				this.renderRuleEditorCard(offscreen, this.editingDraft, s);
 				continue;
 			}
-			this.renderRuleRow(container, rule, s);
+			this.renderRuleRow(offscreen, rule, s);
 		}
+
+		if (filtered.length > pageSize) {
+			this.renderPaginationBar(
+				offscreen,
+				filtered.length,
+				pageStart,
+				pageEnd,
+				totalPages,
+				s
+			);
+		}
+
+		const frag = document.createDocumentFragment();
+		while (offscreen.firstChild) {
+			frag.appendChild(offscreen.firstChild);
+		}
+		container.appendChild(frag);
+	}
+
+	private renderPaginationBar(
+		parentEl: HTMLElement,
+		totalFiltered: number,
+		pageStart: number,
+		pageEnd: number,
+		totalPages: number,
+		s: ReplacioStrings
+	): void {
+		const bar = parentEl.createDiv({ cls: "replacio-pagination" });
+		bar.createSpan({
+			cls: "replacio-pagination-info",
+			text: s.paginationRange(pageStart + 1, pageEnd, totalFiltered),
+		});
+
+		const controls = bar.createDiv({ cls: "replacio-pagination-controls" });
+		const goToPage = (nextPage: number) => {
+			if (nextPage === this.currentPage) {
+				return;
+			}
+			this.currentPage = Math.max(0, Math.min(totalPages - 1, nextPage));
+			this.renderRulesList();
+		};
+
+		const firstBtn = controls.createEl("button", {
+			type: "button",
+			cls: "replacio-page-btn",
+			text: "«",
+			attr: { title: s.paginationFirst, "aria-label": s.paginationFirst },
+		});
+		firstBtn.disabled = this.currentPage === 0;
+		firstBtn.addEventListener("click", () => goToPage(0));
+
+		const prevBtn = controls.createEl("button", {
+			type: "button",
+			cls: "replacio-page-btn",
+			text: "‹",
+			attr: { title: s.paginationPrev, "aria-label": s.paginationPrev },
+		});
+		prevBtn.disabled = this.currentPage === 0;
+		prevBtn.addEventListener("click", () => goToPage(this.currentPage - 1));
+
+		controls.createSpan({
+			cls: "replacio-pagination-page",
+			text: s.paginationPage(this.currentPage + 1, totalPages),
+		});
+
+		const nextBtn = controls.createEl("button", {
+			type: "button",
+			cls: "replacio-page-btn",
+			text: "›",
+			attr: { title: s.paginationNext, "aria-label": s.paginationNext },
+		});
+		nextBtn.disabled = this.currentPage >= totalPages - 1;
+		nextBtn.addEventListener("click", () => goToPage(this.currentPage + 1));
+
+		const lastBtn = controls.createEl("button", {
+			type: "button",
+			cls: "replacio-page-btn",
+			text: "»",
+			attr: { title: s.paginationLast, "aria-label": s.paginationLast },
+		});
+		lastBtn.disabled = this.currentPage >= totalPages - 1;
+		lastBtn.addEventListener("click", () => goToPage(totalPages - 1));
 	}
 
 	private renderRuleRow(

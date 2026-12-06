@@ -288,6 +288,39 @@
 	margin-top: 6px;
 }
 
-.is-hidden {
+.replacio-pagination {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 6px 10px;
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.replacio-pagination-controls {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.replacio-page-btn {
+	padding: 2px 8px;
+	min-width: 28px;
+	height: auto;
+	line-height: 1.4;
+}
+
+.replacio-pagination-page {
+	padding: 0 6px;
+	font-variant-numeric: tabular-nums;
+}
+
+.replacio-settings .is-hidden,
+.replacio-modal .is-hidden {
 	display: none !important;
 }
