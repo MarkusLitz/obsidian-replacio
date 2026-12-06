@@ -2,6 +2,8 @@
 
 100% local, zero-dependency text expansion and snippet engine for Obsidian (Desktop & Android), built natively on CodeMirror 6.
 
+![Replacio for Obsidian — Live Text Expansion & Settings](docs/screenshot.png)
+
 ## Features
 
 - **100% user-defined rules:** Ships with zero pre-installed dictionaries.
