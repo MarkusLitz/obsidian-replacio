@@ -96,7 +96,7 @@ export class QuickAddRuleModal extends Modal {
 		contentEl.addClass("replacio-modal");
 
 		const s = getStrings(resolveUiLanguage(this.plugin.settings.language));
-		contentEl.createEl("h2", { text: s.quickAddTitle });
+		this.titleEl.setText(s.quickAddTitle);
 
 		const form = contentEl.createDiv({ cls: "replacio-form" });
 
@@ -256,7 +256,7 @@ export class ImportRulesModal extends Modal {
 		const s: ReplacioStrings = getStrings(
 			resolveUiLanguage(this.plugin.settings.language)
 		);
-		contentEl.createEl("h2", { text: s.importModalTitle });
+		this.titleEl.setText(s.importModalTitle);
 
 		const form = contentEl.createDiv({ cls: "replacio-form" });
 

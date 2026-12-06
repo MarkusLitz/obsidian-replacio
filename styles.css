@@ -24,14 +24,10 @@
 .replacio-settings-header {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 12px;
 	flex-wrap: wrap;
 	margin-bottom: 8px;
-}
-
-.replacio-settings-header h2 {
-	margin: 0;
 }
 
 .replacio-header-badges {

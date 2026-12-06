@@ -175,7 +175,7 @@ export default class ReplacioPlugin extends Plugin {
 		const s = getStrings(resolveUiLanguage(this.settings.language));
 
 		this.addCommand({
-			id: "replacio-toggle-enabled",
+			id: "toggle-enabled",
 			name: s.cmdToggleEnabled,
 			callback: () => {
 				this.toggleDeviceEnabled();
@@ -183,7 +183,7 @@ export default class ReplacioPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: "replacio-quick-add",
+			id: "quick-add",
 			name: s.cmdQuickAdd,
 			callback: () => {
 				new QuickAddRuleModal(this.app, this).open();
@@ -191,7 +191,7 @@ export default class ReplacioPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: "replacio-add-selection",
+			id: "add-selection",
 			name: s.cmdAddFromSelection,
 			editorCheckCallback: (checking: boolean, editor: Editor) => {
 				const selection = editor.getSelection();
@@ -208,7 +208,7 @@ export default class ReplacioPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: "replacio-import-rules",
+			id: "import-rules",
 			name: s.cmdImportRules,
 			callback: () => {
 				new ImportRulesModal(this.app, this).open();

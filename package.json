@@ -6,7 +6,16 @@
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-		"test": "node --test test/replacio.test.mjs"
+		"test": "node --test test/replacio.test.mjs",
+		"version": "node version-bump.mjs && git add manifest.json versions.json"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/MarkusLitz/obsidian-replacio.git"
+	},
+	"homepage": "https://github.com/MarkusLitz/obsidian-replacio#readme",
+	"bugs": {
+		"url": "https://github.com/MarkusLitz/obsidian-replacio/issues"
 	},
 	"keywords": [
 		"obsidian",

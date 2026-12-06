@@ -73,9 +73,8 @@ export class ReplacioSettingTab extends PluginSettingTab {
 
 		const s = getStrings(resolveUiLanguage(this.plugin.settings.language));
 
-		// Header + summary badge
+		// Summary badges
 		const headerEl = containerEl.createDiv({ cls: "replacio-settings-header" });
-		headerEl.createEl("h2", { text: s.pluginName });
 		const badgesEl = headerEl.createDiv({ cls: "replacio-header-badges" });
 		this.stateBadgeEl = badgesEl.createSpan({
 			cls: "replacio-state-pill is-paused is-hidden",

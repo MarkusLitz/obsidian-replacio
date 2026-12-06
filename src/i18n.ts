@@ -154,7 +154,7 @@ const DE_STRINGS: ReplacioStrings = {
 
 	cmdToggleEnabled: "Auf diesem Gerät aktivieren / deaktivieren",
 	cmdQuickAdd: "Neue Regel hinzufügen (Quick-Add)",
-	cmdAddFromSelection: "Markierten Text als Replacio-Regel anlegen",
+	cmdAddFromSelection: "Markierten Text als Regel anlegen",
 	cmdImportRules: "Regeln importieren (JSON / CSV / plist / AHK)",
 	menuCreateRule: "Als Replacio-Regel anlegen",
 
@@ -164,7 +164,7 @@ const DE_STRINGS: ReplacioStrings = {
 	settingDeviceEnabledName: "Auf diesem Gerät aktiv",
 	settingDeviceEnabledDesc:
 		"Aktiviert oder pausiert alle Textersetzungen lokal auf diesem Gerät (wird nicht über Obsidian Sync oder Git synchronisiert).",
-	settingLanguageName: "Sprache / Language",
+	settingLanguageName: "Sprache",
 	settingLanguageDesc: "Automatisch anhand der Obsidian-Sprache oder fest wählen.",
 	languageAuto: "Automatisch (Obsidian)",
 	languageDe: "Deutsch",
@@ -228,8 +228,8 @@ const DE_STRINGS: ReplacioStrings = {
 	exportPlistButton: "macOS .plist",
 	exportAhkButton: "AutoHotkey .ahk",
 
-	quickAddTitle: "Neue Replacio-Regel",
-	importModalTitle: "Replacio-Regeln importieren",
+	quickAddTitle: "Neue Regel",
+	importModalTitle: "Regeln importieren",
 	importFileLabel: "Datei auswählen (.json, .csv, .plist, .ahk)",
 	importPasteLabel: "Oder Inhalt direkt einfügen",
 	importPastePlaceholder: "JSON, CSV, .plist XML oder .ahk Hotstrings hier einfügen…",
@@ -268,8 +268,8 @@ const EN_STRINGS: ReplacioStrings = {
 	noticeExportSuccess: (count, format) => `Exported ${count} rule(s) as ${format}.`,
 
 	cmdToggleEnabled: "Enable / disable on this device",
-	cmdQuickAdd: "Add new rule (Quick-Add)",
-	cmdAddFromSelection: "Create Replacio rule from selection",
+	cmdQuickAdd: "Add new rule (quick add)",
+	cmdAddFromSelection: "Create rule from selection",
 	cmdImportRules: "Import rules (JSON / CSV / plist / AHK)",
 	menuCreateRule: "Create Replacio rule",
 
@@ -279,7 +279,7 @@ const EN_STRINGS: ReplacioStrings = {
 	settingDeviceEnabledName: "Active on this device",
 	settingDeviceEnabledDesc:
 		"Enables or pauses all text expansions locally on this device (never synced via Obsidian Sync or Git).",
-	settingLanguageName: "Language / Sprache",
+	settingLanguageName: "Language",
 	settingLanguageDesc: "Automatically match Obsidian's language or pick a fixed language.",
 	languageAuto: "Automatic (Obsidian)",
 	languageDe: "Deutsch",
@@ -343,8 +343,8 @@ const EN_STRINGS: ReplacioStrings = {
 	exportPlistButton: "macOS .plist",
 	exportAhkButton: "AutoHotkey .ahk",
 
-	quickAddTitle: "New Replacio rule",
-	importModalTitle: "Import Replacio rules",
+	quickAddTitle: "New rule",
+	importModalTitle: "Import rules",
 	importFileLabel: "Choose file (.json, .csv, .plist, .ahk)",
 	importPasteLabel: "Or paste content directly",
 	importPastePlaceholder: "Paste JSON, CSV, .plist XML, or .ahk hotstrings here…",
