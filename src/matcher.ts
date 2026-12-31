@@ -32,9 +32,12 @@ export interface RuleMatch {
 }
 
 export interface BuiltExpansion {
+	replacementText: string;
 	insertText: string;
 	cursorOffset: number;
 	consumeTrigger: boolean;
+	hasCursor: boolean;
+	normalizedTriggerChar: string;
 	originalWithTrigger: string;
 }
 
@@ -223,6 +226,10 @@ export function buildExpansion(
 	);
 	const expanded = expandPlaceholders(casedReplacement, context);
 
+	const normalizedTriggerChar = triggerKind === "space" ? " " : triggerChar;
+	const replacementText = expanded.text;
+	const hasCursor = expanded.hasCursor;
+
 	let insertText = expanded.text;
 	let cursorOffset =
 		expanded.hasCursor && expanded.cursorOffset !== null
@@ -235,11 +242,11 @@ export function buildExpansion(
 			// Suppress redundant triggering space when {{cursor}} is used
 			consumeTrigger = true;
 		} else {
-			insertText = expanded.text + triggerChar;
+			insertText = expanded.text + normalizedTriggerChar;
 			cursorOffset = insertText.length;
 		}
 	} else if (triggerKind === "punctuation") {
-		insertText = expanded.text + triggerChar;
+		insertText = expanded.text + normalizedTriggerChar;
 		cursorOffset =
 			expanded.hasCursor && expanded.cursorOffset !== null
 				? expanded.cursorOffset
@@ -253,13 +260,16 @@ export function buildExpansion(
 
 	const originalWithTrigger =
 		triggerKind === "space" || triggerKind === "punctuation"
-			? match.matchedText + triggerChar
+			? match.matchedText + normalizedTriggerChar
 			: match.matchedText;
 
 	return {
+		replacementText,
 		insertText,
 		cursorOffset,
 		consumeTrigger,
+		hasCursor,
+		normalizedTriggerChar,
 		originalWithTrigger,
 	};
 }

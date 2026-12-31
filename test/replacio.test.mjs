@@ -31,6 +31,9 @@ export * from ${JSON.stringify(path.join(projectRoot, "src/placeholders.ts"))};
 export * from ${JSON.stringify(path.join(projectRoot, "src/markdownContext.ts"))};
 export * from ${JSON.stringify(path.join(projectRoot, "src/matcher.ts"))};
 export * from ${JSON.stringify(path.join(projectRoot, "src/formats.ts"))};
+export * from ${JSON.stringify(path.join(projectRoot, "src/editorExtension.ts"))};
+export { EditorState } from "@codemirror/state";
+export { EditorView, keymap } from "@codemirror/view";
 export { __setMockLanguage } from "obsidian";
 `
 );
@@ -42,6 +45,7 @@ await esbuild.build({
 	platform: "node",
 	target: "es2021",
 	outfile: outFile,
+	nodePaths: [path.join(projectRoot, "node_modules")],
 	alias: {
 		obsidian: obsidianStubFile,
 	},
@@ -208,6 +212,27 @@ test("buildExpansion handles space suppression with {{cursor}}, punctuation, Tab
 	// Enter with {{cursor}} consumes Enter so cursor stays at {{cursor}}
 	const enterWithCursor = mod.buildExpansion(mfgMatch, "enter", "\n", { now: fixed });
 	assert.equal(enterWithCursor.consumeTrigger, true);
+
+	// Space expansion normalizes NBSP to ASCII space and exposes replacementText
+	const fuerRules = [
+		{ id: "f1", trigger: "fuer", replacement: "für", group: "", enabled: true },
+	];
+	const fuerMatch = mod.findRuleMatch("fuer", fuerRules);
+	assert.ok(fuerMatch);
+	const fuerSpace = mod.buildExpansion(fuerMatch, "space", " ", { now: fixed });
+	assert.equal(fuerSpace.replacementText, "für");
+	assert.equal(fuerSpace.insertText, "für ");
+	assert.equal(fuerSpace.normalizedTriggerChar, " ");
+	assert.equal(fuerSpace.hasCursor, false);
+	assert.equal(fuerSpace.consumeTrigger, false);
+	assert.equal(fuerSpace.cursorOffset, 4);
+	assert.equal(fuerSpace.originalWithTrigger, "fuer ");
+
+	const fuerNbsp = mod.buildExpansion(fuerMatch, "space", "\u00a0", { now: fixed });
+	assert.equal(fuerNbsp.replacementText, "für");
+	assert.equal(fuerNbsp.insertText, "für ");
+	assert.equal(fuerNbsp.normalizedTriggerChar, " ");
+	assert.equal(fuerNbsp.originalWithTrigger, "fuer ");
 });
 
 test("auto-capitalization triggers after sentence end and skips ordered lists and ellipses", () => {
@@ -551,4 +576,299 @@ test("deviceState stores device-local enabled state with vault scope isolation a
 	};
 	assert.doesNotThrow(() => mod.saveDeviceEnabled(true, throwingApp, throwingFallback));
 	assert.equal(mod.loadDeviceEnabled(throwingApp, throwingFallback), false);
+});
+
+async function flushMicrotasks(rounds = 4) {
+	for (let i = 0; i < rounds; i++) {
+		await new Promise((resolve) => queueMicrotask(resolve));
+	}
+}
+
+function createMockView(initialDoc, host, initialCursor = initialDoc.length) {
+	const dispatched = [];
+	const capturedEventHandlers = [];
+	const origDomEventHandlers = mod.EditorView.domEventHandlers;
+	let ext;
+	mod.EditorView.domEventHandlers = (handlers) => {
+		capturedEventHandlers.push(handlers);
+		return origDomEventHandlers(handlers);
+	};
+	try {
+		ext = mod.createReplacioEditorExtension(host);
+	} finally {
+		mod.EditorView.domEventHandlers = origDomEventHandlers;
+	}
+	let state = mod.EditorState.create({
+		doc: initialDoc,
+		selection: { anchor: initialCursor },
+		extensions: [ext],
+	});
+
+	const notifyListeners = (startState, transactions) => {
+		const docChanged = transactions.some((tr) => tr.docChanged);
+		const update = {
+			view,
+			state,
+			startState,
+			transactions,
+			docChanged,
+			selectionSet: transactions.some((tr) => tr.selection !== undefined),
+		};
+		const listeners = state.facet(mod.EditorView.updateListener);
+		for (const listener of listeners) {
+			listener(update);
+		}
+	};
+
+	const view = {
+		composing: false,
+		get state() {
+			return state;
+		},
+		dispatch(...specs) {
+			const startState = state;
+			const trs = specs.map((spec) =>
+				spec && typeof spec === "object" && "startState" in spec
+					? spec
+					: state.update(spec)
+			);
+			const lastTr = trs[trs.length - 1];
+			state = lastTr.state;
+			for (const tr of trs) {
+				const changes = [];
+				tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+					changes.push({ fromA, toA, fromB, toB, inserted: inserted.toString() });
+				});
+				dispatched.push({
+					changes,
+					userEvent: tr.isUserEvent("replacio.expand")
+						? "replacio.expand"
+						: tr.isUserEvent("replacio.undo")
+							? "replacio.undo"
+							: tr.isUserEvent("replacio.autocap")
+								? "replacio.autocap"
+								: tr.isUserEvent("input.paste")
+									? "input.paste"
+									: tr.isUserEvent("input.type")
+										? "input.type"
+										: null,
+					doc: state.doc.toString(),
+					head: state.selection.main.head,
+				});
+			}
+			notifyListeners(startState, trs);
+		},
+		type(text, userEvent = "input.type") {
+			const sel = state.selection.main;
+			view.dispatch({
+				changes: { from: sel.from, to: sel.to, insert: text },
+				selection: { anchor: sel.from + text.length },
+				userEvent,
+			});
+		},
+		pressKey(key) {
+			const groups = state.facet(mod.keymap);
+			for (const group of groups) {
+				for (const binding of group) {
+					if (binding.key === key && binding.run) {
+						if (binding.run(view)) {
+							return true;
+						}
+					}
+				}
+			}
+			return false;
+		},
+		fireCompositionEnd() {
+			view.composing = false;
+			for (const map of capturedEventHandlers) {
+				if (typeof map.compositionend === "function") {
+					map.compositionend({}, view);
+				}
+			}
+		},
+		dispatched,
+	};
+
+	return view;
+}
+
+function createTestHost(rules, overrides = {}) {
+	const settings = {
+		language: "de",
+		backspaceUndo: true,
+		autoCapitalize: false,
+		disableAutoCapitalizeOnMobile: true,
+		protectMarkdownContext: true,
+		excludedFolders: [],
+		rules,
+		...overrides.settings,
+	};
+	const ruleIndex = mod.compileRuleIndex(rules);
+	return {
+		getSettings: () => settings,
+		getRuleIndex: () => ruleIndex,
+		getActiveFileContext: () => ({ path: "note.md", title: "Note", folder: "" }),
+		isDeviceEnabled: () => overrides.deviceEnabled ?? true,
+		isMobile: () => overrides.mobile ?? false,
+	};
+}
+
+const editorRules = [
+	{ id: "r_fuer", trigger: "fuer", replacement: "für", group: "", enabled: true },
+	{ id: "r_mfg", trigger: "(mfg)", replacement: "Mit freundlichen Grüßen\n{{cursor}}", group: "", enabled: true },
+	{ id: "r_omw", trigger: "omw", replacement: "On my way!", group: "", enabled: true },
+];
+
+test("editorExtension preserves trailing space via trigger-only replacement", async () => {
+	const view = createMockView("", createTestHost(editorRules));
+
+	for (const ch of ["f", "u", "e", "r", " "]) {
+		view.type(ch);
+	}
+	await flushMicrotasks();
+
+	assert.equal(view.state.doc.toString(), "für ");
+	assert.equal(view.state.selection.main.head, 4);
+
+	const expandTr = view.dispatched.find((d) => d.userEvent === "replacio.expand");
+	assert.ok(expandTr);
+	assert.deepEqual(expandTr.changes, [
+		{ fromA: 0, toA: 4, fromB: 0, toB: 3, inserted: "für" },
+	]);
+
+	for (const ch of ["m", "i", "c", "h"]) {
+		view.type(ch);
+	}
+	await flushMicrotasks();
+	assert.equal(view.state.doc.toString(), "für mich");
+	assert.equal(view.state.selection.main.head, 8);
+});
+
+test("editorExtension normalizes NBSP space trigger to ASCII space", async () => {
+	const view = createMockView("fuer", createTestHost(editorRules));
+	view.type("\u00a0");
+	await flushMicrotasks();
+
+	const doc = view.state.doc.toString();
+	assert.equal(doc, "für ");
+	assert.equal(doc.charCodeAt(3), 32);
+	assert.equal(view.state.selection.main.head, 4);
+});
+
+test("editorExtension preserves punctuation without rewriting it", async () => {
+	const view = createMockView("fuer", createTestHost(editorRules));
+	view.type(",");
+	await flushMicrotasks();
+
+	assert.equal(view.state.doc.toString(), "für,");
+	assert.equal(view.state.selection.main.head, 4);
+
+	const expandTr = view.dispatched.find((d) => d.userEvent === "replacio.expand");
+	assert.ok(expandTr);
+	assert.deepEqual(expandTr.changes, [
+		{ fromA: 0, toA: 4, fromB: 0, toB: 3, inserted: "für" },
+	]);
+});
+
+test("editorExtension suppresses redundant space when {{cursor}} is present", async () => {
+	const view = createMockView("(mfg)", createTestHost(editorRules));
+	view.type(" ");
+	await flushMicrotasks();
+
+	assert.equal(view.state.doc.toString(), "Mit freundlichen Grüßen\n");
+	assert.equal(view.state.selection.main.head, 24);
+});
+
+test("editorExtension Backspace-undo restores original trigger and space", async () => {
+	const view1 = createMockView("fuer", createTestHost(editorRules));
+	view1.type(" ");
+	await flushMicrotasks();
+	assert.equal(view1.state.doc.toString(), "für ");
+
+	assert.equal(view1.pressKey("Backspace"), true);
+	assert.equal(view1.state.doc.toString(), "fuer ");
+	assert.equal(view1.state.selection.main.head, 5);
+
+	const view2 = createMockView("(mfg)", createTestHost(editorRules));
+	view2.type(" ");
+	await flushMicrotasks();
+	assert.equal(view2.state.doc.toString(), "Mit freundlichen Grüßen\n");
+
+	assert.equal(view2.pressKey("Backspace"), true);
+	assert.equal(view2.state.doc.toString(), "(mfg) ");
+	assert.equal(view2.state.selection.main.head, 6);
+});
+
+test("editorExtension defers Gboard composing space expansion until compositionend", async () => {
+	const view = createMockView("", createTestHost(editorRules));
+	view.composing = true;
+	view.type("fuer ", "input.type.compose");
+	await flushMicrotasks();
+
+	// Must not expand while still composing
+	assert.equal(view.state.doc.toString(), "fuer ");
+
+	view.fireCompositionEnd();
+	await flushMicrotasks();
+
+	assert.equal(view.state.doc.toString(), "für ");
+	assert.equal(view.state.selection.main.head, 4);
+});
+
+test("editorExtension handles fast type-ahead before microtask runs", async () => {
+	const view = createMockView("fuer", createTestHost(editorRules));
+	view.type(" ");
+	view.type("m");
+	await flushMicrotasks();
+
+	assert.equal(view.state.doc.toString(), "für m");
+	assert.equal(view.state.selection.main.head, 5);
+});
+
+test("editorExtension auto-capitalization works and supports Backspace-undo", async () => {
+	const view = createMockView(
+		"Hallo. ",
+		createTestHost(editorRules, { settings: { autoCapitalize: true } })
+	);
+	view.type("d");
+	await flushMicrotasks();
+
+	assert.equal(view.state.doc.toString(), "Hallo. D");
+	assert.equal(view.state.selection.main.head, 8);
+
+	assert.equal(view.pressKey("Backspace"), true);
+	assert.equal(view.state.doc.toString(), "Hallo. d");
+	assert.equal(view.state.selection.main.head, 8);
+});
+
+test("editorExtension Tab and Enter triggers work as expected", () => {
+	const viewTab = createMockView("omw", createTestHost(editorRules));
+	assert.equal(viewTab.pressKey("Tab"), true);
+	assert.equal(viewTab.state.doc.toString(), "On my way!");
+	assert.equal(viewTab.state.selection.main.head, 10);
+
+	const viewEnterNoCursor = createMockView("omw", createTestHost(editorRules));
+	assert.equal(viewEnterNoCursor.pressKey("Enter"), false);
+	assert.equal(viewEnterNoCursor.state.doc.toString(), "On my way!");
+
+	const viewEnterCursor = createMockView("(mfg)", createTestHost(editorRules));
+	assert.equal(viewEnterCursor.pressKey("Enter"), true);
+	assert.equal(viewEnterCursor.state.doc.toString(), "Mit freundlichen Grüßen\n");
+	assert.equal(viewEnterCursor.state.selection.main.head, 24);
+});
+
+test("editorExtension ignores input when device-disabled or pasted", async () => {
+	const disabledView = createMockView(
+		"fuer",
+		createTestHost(editorRules, { deviceEnabled: false })
+	);
+	disabledView.type(" ");
+	await flushMicrotasks();
+	assert.equal(disabledView.state.doc.toString(), "fuer ");
+
+	const pasteView = createMockView("", createTestHost(editorRules));
+	pasteView.type("fuer ", "input.paste");
+	await flushMicrotasks();
+	assert.equal(pasteView.state.doc.toString(), "fuer ");
 });
